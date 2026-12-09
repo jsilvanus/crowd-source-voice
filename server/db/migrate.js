@@ -60,6 +60,10 @@ CREATE TABLE IF NOT EXISTS recordings (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Fleet media jobs (WORK_BACKEND=fleet): additive, nullable, unused in local mode
+ALTER TABLE recordings ADD COLUMN IF NOT EXISTS audio_metrics JSONB;
+ALTER TABLE recordings ADD COLUMN IF NOT EXISTS normalised_path VARCHAR(500);
+
 -- Validations table
 CREATE TABLE IF NOT EXISTS validations (
   id SERIAL PRIMARY KEY,
