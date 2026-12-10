@@ -3,6 +3,8 @@ import { query } from '../db/index.js';
 import { authenticate } from '../middleware/auth.js';
 import { checkDiskSpace } from '../middleware/diskSpace.js';
 import { parseId } from '../utils/params.js';
+import { getMediaRuntime } from '../media/runtime.js';
+import { verifyUpload, scheduleAnalysis } from '../media/pipeline.js';
 import {
   createUploadMiddleware,
   deleteStoredFile,
@@ -82,15 +84,31 @@ router.post('/', authenticate, checkDiskSpace, upload.single('audio'), async (re
       return res.status(400).json({ error: 'You have already recorded this prompt' });
     }
 
+    // WORK_BACKEND=fleet: verify the file server-side and take its real duration
+    // (the client value is ignored). Rejects corrupt audio with 400 via the catch below.
+    // WORK_BACKEND=local (default): unchanged, the client duration is trusted.
+    const media = await getMediaRuntime();
+    let durationValue = duration || null;
+    if (media) {
+      const verified = await verifyUpload(media, req.file.storageKey);
+      durationValue = verified.durationSec;
+    }
+
     // Insert recording
     const result = await query(
       `INSERT INTO recordings (prompt_id, user_id, file_path, duration)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [prompt_id, req.user.id, req.file.storageKey, duration || null]
+      [prompt_id, req.user.id, req.file.storageKey, durationValue]
     );
+    const row = result.rows[0];
 
-    res.status(201).json(await attachFileUrl(result.rows[0]));
+    if (media) {
+      // Metrics and the normalised copy run in the background; the response does not wait.
+      scheduleAnalysis(media, row.id, req.file.storageKey, durationValue, query);
+    }
+
+    res.status(201).json(await attachFileUrl(row));
   } catch (error) {
     // Clean up file on error
     if (req.file) {
@@ -147,6 +165,11 @@ router.delete('/:id', authenticate, async (req, res, next) => {
 
     // Delete the file
     await deleteStoredFile(recording.file_path);
+
+    // Remove the normalised copy written by the fleet analysis job, if any
+    if (recording.normalised_path) {
+      await deleteStoredFile(recording.normalised_path);
+    }
 
     // Delete from database
     await query('DELETE FROM recordings WHERE id = $1', [recordingId]);

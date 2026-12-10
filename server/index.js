@@ -22,12 +22,16 @@ import { authenticate, requireAdmin } from './middleware/auth.js';
 import logger from './utils/logger.js';
 import metricsRegister from './utils/metrics.js';
 import { metricsMiddleware } from './middleware/metrics.js';
+import { assertMediaConfig } from './media/config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+// Fail loudly at start-up on a bad WORK_BACKEND / fleet configuration
+assertMediaConfig();
 
 if (!process.env.SPEAKER_ID_SALT) {
   logger.warn('SPEAKER_ID_SALT is not set — exported speaker_id values will be derived from email hashes without a secret salt, which weakens the anonymization guarantee. Set SPEAKER_ID_SALT in production.');
