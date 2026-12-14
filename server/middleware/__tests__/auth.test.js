@@ -6,7 +6,7 @@ jest.unstable_mockModule('../../db/index.js', () => ({
 }));
 
 const { query } = await import('../../db/index.js');
-const { authenticate, requireAdmin, generateToken } = await import('../auth.js');
+const { authenticate, requireAdmin, requireValidator, generateToken } = await import('../auth.js');
 
 describe('Auth Middleware', () => {
   let mockReq;
@@ -71,7 +71,7 @@ describe('Auth Middleware', () => {
 
       await authenticate(mockReq, mockRes, mockNext);
 
-      expect(mockReq.user).toEqual(user);
+      expect(mockReq.user).toMatchObject({ ...user, isValidator: false });
       expect(mockNext).toHaveBeenCalled();
     });
   });
@@ -101,6 +101,34 @@ describe('Auth Middleware', () => {
 
       expect(typeof token).toBe('string');
       expect(token.split('.')).toHaveLength(3);
+    });
+  });
+
+  describe('requireValidator', () => {
+    test('returns 403 when user is neither validator nor admin', () => {
+      mockReq.user = { role: 'user', isValidator: false };
+
+      requireValidator(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(403);
+      expect(mockRes.json).toHaveBeenCalledWith({ error: 'Validator access required' });
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    test('calls next when user is an approved validator', () => {
+      mockReq.user = { role: 'user', isValidator: true };
+
+      requireValidator(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalled();
+    });
+
+    test('calls next when user is admin even if isValidator is false', () => {
+      mockReq.user = { role: 'admin', isValidator: false };
+
+      requireValidator(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalled();
     });
   });
 });

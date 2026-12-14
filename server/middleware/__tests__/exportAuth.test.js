@@ -184,7 +184,7 @@ describe('Export token auth', () => {
 
       expect(mockNext).toHaveBeenCalledTimes(1);
       expect(mockNext).toHaveBeenCalledWith();
-      expect(mockReq.user).toEqual(admin);
+      expect(mockReq.user).toMatchObject(admin);
     });
 
     test('admin JWT works when EXPORT_API_TOKEN is unset', async () => {

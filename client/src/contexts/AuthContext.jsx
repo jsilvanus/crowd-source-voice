@@ -51,6 +51,25 @@ export function AuthProvider({ children }) {
     return response.data;
   };
 
+  const requestValidatorAccess = async () => {
+    const response = await api.post('/me/validator-request');
+    setUser(prev => ({
+      ...prev,
+      isValidator: response.data.isValidator ?? prev?.isValidator,
+      validatorRequestedAt: response.data.validatorRequestedAt
+    }));
+    return response.data;
+  };
+
+  const cancelValidatorRequest = async () => {
+    const response = await api.delete('/me/validator-request');
+    setUser(prev => ({
+      ...prev,
+      validatorRequestedAt: null
+    }));
+    return response.data;
+  };
+
   const logout = async () => {
     try {
       await api.post('/auth/logout');
@@ -68,8 +87,12 @@ export function AuthProvider({ children }) {
     register,
     logout,
     giveRecordingConsent,
+    requestValidatorAccess,
+    cancelValidatorRequest,
     isAuthenticated: !!user,
     isAdmin: user?.role === 'admin',
+    isValidator: user?.role === 'admin' || !!user?.isValidator,
+    hasValidatorRequest: !!user?.validatorRequestedAt,
     hasRecordingConsent: !!user?.recordingConsentAt
   };
 

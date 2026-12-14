@@ -79,7 +79,8 @@ export default function Waveform({
     <canvas
       ref={canvasRef}
       style={{
-        width: `${width}px`,
+        width: '100%',
+        maxWidth: `${width}px`,
         height: `${height}px`,
         borderRadius: '8px',
         display: 'block'
@@ -139,7 +140,8 @@ export function StaticWaveform({ samples, width = 600, height = 80 }) {
     <canvas
       ref={canvasRef}
       style={{
-        width: `${width}px`,
+        width: '100%',
+        maxWidth: `${width}px`,
         height: `${height}px`,
         borderRadius: '8px',
         display: 'block'

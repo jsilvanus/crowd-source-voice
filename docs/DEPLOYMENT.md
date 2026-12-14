@@ -64,7 +64,15 @@ Dev can point at S3 too (e.g. a local MinIO container) by setting the same vars 
 
 ## Prometheus metrics
 
-`GET /metrics` (unauthenticated — scrapers don't carry a JWT) returns the default `prom-client` process metrics plus `http_request_duration_seconds`. This endpoint is **not** exposed through the prod Traefik router (no label routes to it) — point your external Prometheus at the container directly over the internal Docker network, or a separate internal-only entrypoint, rather than publishing it publicly.
+`GET /metrics` returns the default `prom-client` process metrics plus `http_request_duration_seconds`. When `METRICS_BEARER_TOKEN` is set (standard in `riksunsrk/infra`), requests must include `Authorization: Bearer <METRICS_BEARER_TOKEN>`; when unset, it is unauthenticated so keep it off public Traefik routers.
+
+## Healthcheck & `riihimaki-apps` (`deploy-template`) compatibility
+
+- `GET /healthz` (and `GET /api/health`) return `200 { status: 'ok', timestamp }`.
+- Database configuration accepts either `DATABASE_URL` or `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` (with `DB_SSL=false` by default for internal `pg.shared.local:5432`).
+- S3 configuration accepts either `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` or `S3_ACCESS_KEY` / `S3_SECRET_KEY` (matching VersityGW `http://s3.shared.local:7070` with `S3_FORCE_PATH_STYLE=true`).
+- Subpath deployments (e.g. `https://kehitys.riihimaenseurakunta.fi/<app>` with Traefik `stripprefix`) are supported at runtime via `BASE_PATH` / `DOMAIN_PATH`.
+- Application name and logo can be edited in **Admin Dashboard → Site Branding** (persisted in `app_settings`, with `APP_TITLE` / `APP_LOGO_URL` env fallbacks).
 
 ## Logging
 

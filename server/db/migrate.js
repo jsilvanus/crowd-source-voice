@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
   role VARCHAR(20) DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   terms_accepted_at TIMESTAMP,
   recording_consent_at TIMESTAMP,
+  is_validator BOOLEAN NOT NULL DEFAULT FALSE,
+  validator_requested_at TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -20,6 +22,12 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='recording_consent_at') THEN
     ALTER TABLE users ADD COLUMN recording_consent_at TIMESTAMP;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='is_validator') THEN
+    ALTER TABLE users ADD COLUMN is_validator BOOLEAN NOT NULL DEFAULT FALSE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='validator_requested_at') THEN
+    ALTER TABLE users ADD COLUMN validator_requested_at TIMESTAMP;
   END IF;
   -- Remove old consent_given column if it exists
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='consent_given') THEN
@@ -81,6 +89,13 @@ CREATE INDEX IF NOT EXISTS idx_recordings_user_id ON recordings(user_id);
 CREATE INDEX IF NOT EXISTS idx_validations_recording_id ON validations(recording_id);
 CREATE INDEX IF NOT EXISTS idx_validations_validator_id ON validations(validator_id);
 CREATE INDEX IF NOT EXISTS idx_prompts_skipped_count ON prompts(skipped_count);
+
+-- App settings table (editable branding: app_name, logo_url, etc.)
+CREATE TABLE IF NOT EXISTS app_settings (
+  key VARCHAR(100) PRIMARY KEY,
+  value TEXT,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 `;
 
 async function migrate() {

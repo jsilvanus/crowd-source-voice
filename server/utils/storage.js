@@ -31,28 +31,33 @@ export const SAFE_AUDIO_EXTENSIONS = {
   'audio/ogg': '.ogg'
 };
 
+export const SAFE_IMAGE_EXTENSIONS = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/webp': '.webp'
+};
+
 /**
  * Maps a multer file's (already fileFilter-verified) mimetype to a safe,
- * fixed extension. Never derived from file.originalname. The '.bin' fallback
- * is defensive only — every caller in this codebase runs behind a fileFilter
- * that already restricts mimetype to a SAFE_AUDIO_EXTENSIONS key, so it
- * should never actually be hit for audio uploads.
+ * fixed extension. Never derived from file.originalname.
  */
-export function safeAudioExtension(file) {
-  return SAFE_AUDIO_EXTENSIONS[file.mimetype] || '.bin';
+export function safeAudioExtension(file, extensionMap = SAFE_AUDIO_EXTENSIONS) {
+  return extensionMap[file.mimetype] || '.bin';
 }
 
 let s3Client;
 function getS3Client() {
   if (!s3Client) {
+    const accessKeyId = process.env.S3_ACCESS_KEY_ID || process.env.S3_ACCESS_KEY;
+    const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY || process.env.S3_SECRET_KEY;
     s3Client = new S3Client({
-      region: process.env.S3_REGION,
+      region: process.env.S3_REGION || (process.env.S3_ENDPOINT ? 'us-east-1' : undefined),
       endpoint: process.env.S3_ENDPOINT || undefined,
       forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
-      credentials: process.env.S3_ACCESS_KEY_ID
+      credentials: accessKeyId
         ? {
-            accessKeyId: process.env.S3_ACCESS_KEY_ID,
-            secretAccessKey: process.env.S3_SECRET_ACCESS_KEY
+            accessKeyId,
+            secretAccessKey
           }
         : undefined
     });
@@ -73,12 +78,13 @@ function getBucket() {
  * (via @aws-sdk/lib-storage) instead of buffering to a local temp file.
  */
 class S3StorageEngine {
-  constructor(subdir) {
+  constructor(subdir, extensionMap = SAFE_AUDIO_EXTENSIONS) {
     this.subdir = subdir;
+    this.extensionMap = extensionMap;
   }
 
   _handleFile(req, file, cb) {
-    const ext = safeAudioExtension(file);
+    const ext = safeAudioExtension(file, this.extensionMap);
     const key = `${this.subdir}/${uuidv4()}${ext}`;
 
     const upload = new Upload({
@@ -106,10 +112,10 @@ class S3StorageEngine {
  * ('audio' or 'corpora'), driver-agnostic. Route code should read the
  * resulting key off `req.file.storageKey` rather than `req.file.path`.
  */
-export function createUploadMiddleware({ subdir, maxFileSize, fileFilter }) {
+export function createUploadMiddleware({ subdir, maxFileSize, fileFilter, extensionMap = SAFE_AUDIO_EXTENSIONS }) {
   if (DRIVER === 's3') {
     return multer({
-      storage: new S3StorageEngine(subdir),
+      storage: new S3StorageEngine(subdir, extensionMap),
       limits: { fileSize: maxFileSize },
       fileFilter
     });
@@ -122,7 +128,7 @@ export function createUploadMiddleware({ subdir, maxFileSize, fileFilter }) {
       cb(null, uploadDir);
     },
     filename: (req, file, cb) => {
-      const ext = safeAudioExtension(file);
+      const ext = safeAudioExtension(file, extensionMap);
       const filename = `${uuidv4()}${ext}`;
       cb(null, filename);
     }

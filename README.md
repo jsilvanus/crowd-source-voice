@@ -136,12 +136,15 @@ The app will be available at http://localhost:5173
 - `POST /api/me/anonymize` - Delete account, keep anonymous recordings
 - `POST /api/me/consent/recording` - Give recording consent
 - `DELETE /api/me/consent/recording` - Withdraw recording consent
+- `POST /api/me/validator-request` - Request validator access (opt in, pending admin approval)
+- `DELETE /api/me/validator-request` - Cancel pending validator access request
 
 ### Admin
 - `GET /api/admin/stats` - Platform statistics (users, recordings, disk space)
 - `GET /api/admin/users` - List all users
 - `GET /api/admin/users/:id` - Get single user details
 - `PUT /api/admin/users/:id/role` - Update user role (`{"role": "user"|"admin"}`)
+- `PUT /api/admin/users/:id/validator` - Enable/disable validator access or approve/decline request (`{"isValidator": true|false}`)
 - `DELETE /api/admin/users/:id` - Delete user account and their data
 
 ### Export (Admin)

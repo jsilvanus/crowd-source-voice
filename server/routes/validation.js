@@ -1,7 +1,7 @@
 import express from 'express';
 import { body, validationResult } from 'express-validator';
 import { query } from '../db/index.js';
-import { authenticate, requireAdmin } from '../middleware/auth.js';
+import { authenticate, requireAdmin, requireValidator } from '../middleware/auth.js';
 import { parseId } from '../utils/params.js';
 import { attachFileUrl, attachFileUrls } from '../utils/storage.js';
 
@@ -16,7 +16,7 @@ const MIN_SCORE_THRESHOLD = 4.0;
 // 1. Was not recorded by the current user
 // 2. Has not been validated by the current user
 // 3. Has fewer validations (to balance coverage)
-router.get('/', authenticate, async (req, res, next) => {
+router.get('/', authenticate, requireValidator, async (req, res, next) => {
   try {
     const corpusId = req.query.corpus_id;
 
@@ -74,7 +74,7 @@ router.get('/', authenticate, async (req, res, next) => {
 });
 
 // POST /validation - Submit a validation score
-router.post('/', authenticate, [
+router.post('/', authenticate, requireValidator, [
   body('recording_id').isInt(),
   body('score').isInt({ min: 1, max: 5 })
 ], async (req, res, next) => {

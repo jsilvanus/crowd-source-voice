@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export default function Login() {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -19,7 +21,7 @@ export default function Login() {
       await login(email, password);
       navigate('/');
     } catch (err) {
-      setError(err.message || 'Login failed');
+      setError(err.message || t('auth.loginFailed'));
     } finally {
       setLoading(false);
     }
@@ -29,8 +31,8 @@ export default function Login() {
     <div className="page">
       <div style={{ maxWidth: 400, margin: '0 auto' }}>
         <div className="page-header text-center">
-          <h1 className="page-title">Login</h1>
-          <p className="page-subtitle">Welcome back</p>
+          <h1 className="page-title">{t('auth.login')}</h1>
+          <p className="page-subtitle">{t('auth.welcomeBack')}</p>
         </div>
 
         <div className="card">
@@ -38,7 +40,7 @@ export default function Login() {
 
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label className="form-label">Email</label>
+              <label className="form-label">{t('auth.email')}</label>
               <input
                 type="email"
                 className="form-input"
@@ -49,7 +51,7 @@ export default function Login() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Password</label>
+              <label className="form-label">{t('auth.password')}</label>
               <input
                 type="password"
                 className="form-input"
@@ -65,12 +67,12 @@ export default function Login() {
               style={{ width: '100%' }}
               disabled={loading}
             >
-              {loading ? 'Logging in...' : 'Login'}
+              {loading ? t('auth.loggingIn') : t('auth.loginButton')}
             </button>
           </form>
 
           <p className="text-center mt-2">
-            Don't have an account? <Link to="/register">Register</Link>
+            {t('auth.noAccount')} <Link to="/register">{t('auth.register')}</Link>
           </p>
         </div>
       </div>

@@ -86,14 +86,20 @@ body {
 .container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 0.75rem;
 }
 
-/* Header */
+@media (min-width: 640px) {
+  .container {
+    padding: 0 1rem;
+  }
+}
+
+/* Header (Mobile-first) */
 .header {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 1rem 0;
+  padding: 0.75rem 0;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -101,29 +107,82 @@ body {
 
 .header-content {
   display: flex;
+  flex-direction: column;
+}
+
+.header-bar {
+  display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
+  width: 100%;
 }
 
 .logo {
-  font-size: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--primary);
   text-decoration: none;
+  line-height: 1.2;
+}
+
+.header-logo {
+  height: 28px;
+  width: auto;
+  max-width: 140px;
+  object-fit: contain;
+  display: block;
+}
+
+.menu-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .nav {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+  padding: 0.75rem 1rem 1rem;
+  max-height: calc(100dvh - 100%);
+  overflow-y: auto;
+  z-index: 99;
+}
+
+.nav.nav-open {
   display: flex;
-  gap: 1rem;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .nav a {
   color: var(--text);
   text-decoration: none;
-  padding: 0.5rem 1rem;
+  padding: 0.625rem 0.875rem;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
   border-radius: var(--radius);
   transition: background 0.2s;
+  font-weight: 500;
 }
 
 .nav a:hover {
@@ -133,6 +192,115 @@ body {
 .nav a.active {
   background: var(--primary);
   color: white;
+}
+
+.nav-utilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.nav-logout {
+  min-height: 40px;
+}
+
+.nav-lang-select {
+  padding: 0.4rem 0.5rem;
+  min-width: auto;
+  min-height: 40px;
+  cursor: pointer;
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.nav-theme-toggle {
+  padding: 0.4rem 0.65rem;
+  min-width: 40px;
+  min-height: 40px;
+}
+
+@media (min-width: 960px) {
+  .header {
+    padding: 0.875rem 0;
+  }
+
+  .header-content {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .header-bar {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-size: 1.375rem;
+    white-space: nowrap;
+  }
+
+  .btn.menu-toggle {
+    display: none;
+  }
+
+  .nav,
+  .nav.nav-open {
+    display: flex;
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0;
+    border-bottom: none;
+    background: transparent;
+    box-shadow: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .nav-links {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .nav a {
+    padding: 0.45rem 0.75rem;
+    min-height: auto;
+    white-space: nowrap;
+    font-size: 0.9375rem;
+  }
+
+  .nav-utilities {
+    padding-top: 0;
+    border-top: none;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    margin-left: 0.25rem;
+  }
+
+  .nav-logout,
+  .nav-lang-select,
+  .nav-theme-toggle {
+    min-height: auto;
+  }
+}
+
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 /* Buttons */
@@ -206,7 +374,7 @@ body {
   background: var(--surface);
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  padding: 1.5rem;
+  padding: 1rem;
   margin-bottom: 1rem;
 }
 
@@ -214,7 +382,15 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-bottom: 1rem;
+}
+
+@media (min-width: 768px) {
+  .card {
+    padding: 1.5rem;
+  }
 }
 
 .card-title {
@@ -259,59 +435,87 @@ body {
 
 /* Layout */
 .page {
-  padding: 2rem 0;
+  padding: 1.25rem 0;
 }
 
 .page-header {
-  margin-bottom: 2rem;
+  margin-bottom: 1.25rem;
 }
 
 .page-title {
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.375rem;
 }
 
 .page-subtitle {
   color: var(--text-secondary);
 }
 
-/* Grid */
+/* Grid (Mobile-first) */
 .grid {
   display: grid;
   gap: 1rem;
 }
 
-.grid-2 {
-  grid-template-columns: repeat(2, 1fr);
-}
-
+.grid-2,
 .grid-3 {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr;
 }
 
-@media (max-width: 768px) {
-  .grid-2, .grid-3 {
-    grid-template-columns: 1fr;
+@media (min-width: 768px) {
+  .page {
+    padding: 2rem 0;
+  }
+
+  .page-header {
+    margin-bottom: 2rem;
+  }
+
+  .page-title {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
 /* Recording UI */
 .recorder {
   text-align: center;
-  padding: 2rem;
+  padding: 1.25rem;
 }
 
 .prompt-display {
-  font-size: 1.5rem;
-  padding: 2rem;
+  font-size: 1.25rem;
+  padding: 1.25rem;
   background: var(--background);
   border-radius: var(--radius);
-  margin-bottom: 2rem;
-  min-height: 100px;
+  margin-bottom: 1.5rem;
+  min-height: 80px;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .recorder {
+    padding: 2rem;
+  }
+
+  .prompt-display {
+    font-size: 1.5rem;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    min-height: 100px;
+  }
 }
 
 .prompt-display.music {
@@ -354,17 +558,26 @@ body {
 
 .score-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   justify-content: center;
   margin: 1rem 0;
 }
 
 .score-btn {
-  width: 50px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 600;
+}
+
+@media (min-width: 480px) {
+  .score-btn {
+    width: 50px;
+    height: 50px;
+    font-size: 1.25rem;
+  }
 }
 
 .score-btn.selected {
@@ -375,19 +588,33 @@ body {
 /* Stats */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 1rem;
 }
 
 .stat-card {
   text-align: center;
-  padding: 1.5rem;
+  padding: 1rem;
 }
 
 .stat-value {
-  font-size: 2.5rem;
+  font-size: 2rem;
   font-weight: 700;
   color: var(--primary);
+}
+
+@media (min-width: 768px) {
+  .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+
+  .stat-card {
+    padding: 1.5rem;
+  }
+
+  .stat-value {
+    font-size: 2.5rem;
+  }
 }
 
 .stat-label {
@@ -398,6 +625,12 @@ body {
 }
 
 /* Tables */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -405,9 +638,16 @@ body {
 
 .table th,
 .table td {
-  padding: 0.75rem;
+  padding: 0.625rem 0.5rem;
   text-align: left;
   border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 768px) {
+  .table th,
+  .table td {
+    padding: 0.75rem;
+  }
 }
 
 .table th {
@@ -509,11 +749,18 @@ body {
 .modal {
   background: var(--surface);
   border-radius: var(--radius);
-  padding: 2rem;
+  padding: 1.25rem;
   max-width: 500px;
-  width: 90%;
+  width: calc(100% - 2rem);
   max-height: 90vh;
   overflow-y: auto;
+}
+
+@media (min-width: 768px) {
+  .modal {
+    padding: 2rem;
+    width: 90%;
+  }
 }
 
 .modal-header {
@@ -546,6 +793,7 @@ body {
 .mb-2 { margin-bottom: 1rem; }
 .mb-4 { margin-bottom: 2rem; }
 .flex { display: flex; }
+.flex-wrap { flex-wrap: wrap; }
 .flex-between { justify-content: space-between; }
 .flex-center { justify-content: center; }
 .items-center { align-items: center; }

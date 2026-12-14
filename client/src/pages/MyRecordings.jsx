@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useI18n } from '../contexts/I18nContext';
 import api from '../utils/api';
 
 export default function MyRecordings() {
+  const { t, language } = useI18n();
   const [recordings, setRecordings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -17,14 +19,14 @@ export default function MyRecordings() {
       const response = await api.get('/me/recordings');
       setRecordings(response.data);
     } catch (err) {
-      setError('Failed to load recordings');
+      setError(t('myRecordings.loadError'));
     } finally {
       setLoading(false);
     }
   };
 
   const deleteRecording = async (id) => {
-    if (!confirm('Are you sure you want to delete this recording?')) {
+    if (!confirm(t('myRecordings.confirmDelete'))) {
       return;
     }
 
@@ -33,14 +35,15 @@ export default function MyRecordings() {
       await api.delete(`/recording/${id}`);
       setRecordings(recordings.filter(r => r.id !== id));
     } catch (err) {
-      setError('Failed to delete recording');
+      setError(t('myRecordings.deleteError'));
     } finally {
       setDeleting(null);
     }
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    const locale = language === 'fi' ? 'fi-FI' : language === 'sv' ? 'sv-SE' : 'en-US';
+    return new Date(dateString).toLocaleDateString(locale, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -60,89 +63,89 @@ export default function MyRecordings() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1 className="page-title">My Recordings</h1>
-        <p className="page-subtitle">View and manage your recordings</p>
+        <h1 className="page-title">{t('myRecordings.title')}</h1>
+        <p className="page-subtitle">{t('myRecordings.subtitle')}</p>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
 
       {recordings.length === 0 ? (
         <div className="card text-center">
-          <h3>No recordings yet</h3>
-          <p>Start contributing by recording some prompts!</p>
+          <h3>{t('myRecordings.noRecordings')}</h3>
+          <p>{t('myRecordings.startContributing')}</p>
           <Link to="/" className="btn btn-primary mt-2">
-            Browse Corpora
+            {t('myRecordings.browseCorpora')}
           </Link>
         </div>
       ) : (
         <div className="card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Corpus</th>
-                <th>Prompt</th>
-                <th>Duration</th>
-                <th>Validations</th>
-                <th>Date</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recordings.map((recording) => (
-                <tr key={recording.id}>
-                  <td>
-                    <span className="badge badge-primary">{recording.corpus_name}</span>
-                  </td>
-                  <td style={{ maxWidth: '300px' }}>
-                    <div style={{
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap'
-                    }}>
-                      {recording.prompt_text}
-                    </div>
-                  </td>
-                  <td>{recording.duration ? `${parseFloat(recording.duration).toFixed(1)}s` : '-'}</td>
-                  <td>
-                    <span className={`badge ${recording.validation_count >= 2 ? 'badge-success' : 'badge-warning'}`}>
-                      {recording.validation_count || 0}
-                    </span>
-                  </td>
-                  <td style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                    {formatDate(recording.created_at)}
-                  </td>
-                  <td>
-                    <div className="flex gap-1">
-                      <audio
-                        src={recording.file_path}
-                        controls
-                        style={{ height: '30px', width: '150px' }}
-                      />
-                      <button
-                        onClick={() => deleteRecording(recording.id)}
-                        className="btn btn-danger btn-sm"
-                        disabled={deleting === recording.id}
-                      >
-                        {deleting === recording.id ? '...' : 'Delete'}
-                      </button>
-                    </div>
-                  </td>
+          <div className="table-responsive" tabIndex={0} role="region" aria-label={t('myRecordings.title')}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('myRecordings.corpus')}</th>
+                  <th>{t('myRecordings.prompt')}</th>
+                  <th>{t('myRecordings.duration')}</th>
+                  <th>{t('myRecordings.validations')}</th>
+                  <th>{t('myRecordings.date')}</th>
+                  <th>{t('common.actions')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {recordings.map((recording) => (
+                  <tr key={recording.id}>
+                    <td>
+                      <span className="badge badge-primary">{recording.corpus_name}</span>
+                    </td>
+                    <td style={{ maxWidth: '300px' }}>
+                      <div style={{
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                      }}>
+                        {recording.prompt_text}
+                      </div>
+                    </td>
+                    <td>{recording.duration ? `${parseFloat(recording.duration).toFixed(1)}s` : '-'}</td>
+                    <td>
+                      <span className={`badge ${recording.validation_count >= 2 ? 'badge-success' : 'badge-warning'}`}>
+                        {recording.validation_count || 0}
+                      </span>
+                    </td>
+                    <td style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                      {formatDate(recording.created_at)}
+                    </td>
+                    <td>
+                      <div className="flex gap-1">
+                        <audio
+                          src={recording.file_path}
+                          controls
+                          style={{ height: '30px', width: '150px' }}
+                        />
+                        <button
+                          onClick={() => deleteRecording(recording.id)}
+                          className="btn btn-danger btn-sm"
+                          disabled={deleting === recording.id}
+                        >
+                          {deleting === recording.id ? '...' : t('common.delete')}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       <div className="card mt-4">
-        <h3 className="card-title">About Quality Scores</h3>
+        <h3 className="card-title">{t('myRecordings.aboutQualityScores')}</h3>
         <p style={{ color: 'var(--text-secondary)' }}>
-          Other users validate recordings by giving them scores from 1-5.
-          Recordings with an average score of 4 or above and at least 2 validations
-          are included in the final training dataset.
+          {t('myRecordings.qualityScoresDesc')}
         </p>
         <p style={{ color: 'var(--text-secondary)', marginTop: '0.5rem' }}>
-          <em>Note: Individual quality scores are not shown to prevent gaming the system.</em>
+          <em>{t('myRecordings.qualityScoresNote')}</em>
         </p>
       </div>
     </div>

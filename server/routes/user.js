@@ -64,6 +64,49 @@ router.delete('/consent/recording', authenticate, async (req, res, next) => {
   }
 });
 
+// POST /me/validator-request - Opt in to become a validator (requires admin approval)
+router.post('/validator-request', authenticate, async (req, res, next) => {
+  try {
+    if (req.user.role === 'admin' || req.user.isValidator) {
+      return res.json({
+        message: 'Validator access already enabled',
+        isValidator: true,
+        validatorRequestedAt: null
+      });
+    }
+
+    const result = await query(
+      'UPDATE users SET validator_requested_at = COALESCE(validator_requested_at, NOW()) WHERE id = $1 RETURNING validator_requested_at',
+      [req.user.id]
+    );
+
+    res.json({
+      message: 'Validator access requested',
+      isValidator: false,
+      validatorRequestedAt: result.rows[0].validator_requested_at
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /me/validator-request - Withdraw pending validator request
+router.delete('/validator-request', authenticate, async (req, res, next) => {
+  try {
+    await query(
+      'UPDATE users SET validator_requested_at = NULL WHERE id = $1',
+      [req.user.id]
+    );
+
+    res.json({
+      message: 'Validator request cancelled',
+      validatorRequestedAt: null
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // GET /me/export - Export all personal data (GDPR)
 router.get('/export', authenticate, async (req, res, next) => {
   try {
@@ -71,7 +114,7 @@ router.get('/export', authenticate, async (req, res, next) => {
 
     // Get user profile
     const userResult = await query(
-      'SELECT id, email, role, terms_accepted_at, recording_consent_at, created_at FROM users WHERE id = $1',
+      'SELECT id, email, role, terms_accepted_at, recording_consent_at, is_validator, validator_requested_at, created_at FROM users WHERE id = $1',
       [userId]
     );
     const user = userResult.rows[0];

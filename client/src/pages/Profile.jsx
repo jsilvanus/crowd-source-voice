@@ -1,16 +1,19 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useI18n } from '../contexts/I18nContext';
 import api from '../utils/api';
 
 export default function Profile() {
-  const { user, logout } = useAuth();
+  const { user, logout, isValidator, hasValidatorRequest, requestValidatorAccess, cancelValidatorRequest } = useAuth();
+  const { t, language } = useI18n();
   const navigate = useNavigate();
 
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [updatingValidator, setUpdatingValidator] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteOption, setDeleteOption] = useState('delete');
   const [deleting, setDeleting] = useState(false);
@@ -25,7 +28,7 @@ export default function Profile() {
       const response = await api.get('/me/stats');
       setStats(response.data);
     } catch (err) {
-      setError('Failed to load stats');
+      setError(t('profile.loadStatsError'));
     } finally {
       setLoading(false);
     }
@@ -45,7 +48,7 @@ export default function Profile() {
       await logout();
       navigate('/login');
     } catch (err) {
-      setError(err.message || 'Failed to delete account');
+      setError(err.message || t('profile.deleteAccountError'));
       setDeleting(false);
     }
   };
@@ -65,17 +68,46 @@ export default function Profile() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      setMessage('Data exported successfully!');
+      setMessage(t('profile.exportSuccess'));
     } catch (err) {
-      setError(err.message || 'Failed to export data');
+      setError(err.message || t('profile.exportError'));
     } finally {
       setExporting(false);
     }
   };
 
+  const handleRequestValidator = async () => {
+    setUpdatingValidator(true);
+    setError('');
+    setMessage('');
+    try {
+      await requestValidatorAccess();
+      setMessage(t('dashboard.validatorRequestSent'));
+    } catch (err) {
+      setError(err.message || t('dashboard.validatorRequestError'));
+    } finally {
+      setUpdatingValidator(false);
+    }
+  };
+
+  const handleCancelValidatorRequest = async () => {
+    setUpdatingValidator(true);
+    setError('');
+    setMessage('');
+    try {
+      await cancelValidatorRequest();
+      setMessage(t('dashboard.validatorRequestCancelled'));
+    } catch (err) {
+      setError(err.message || t('dashboard.validatorRequestError'));
+    } finally {
+      setUpdatingValidator(false);
+    }
+  };
+
   const formatDate = (dateString) => {
-    if (!dateString) return 'Not set';
-    return new Date(dateString).toLocaleDateString('en-US', {
+    if (!dateString) return t('profile.notSet');
+    const locale = language === 'fi' ? 'fi-FI' : language === 'sv' ? 'sv-SE' : 'en-US';
+    return new Date(dateString).toLocaleDateString(locale, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -95,86 +127,116 @@ export default function Profile() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1 className="page-title">Profile</h1>
-        <p className="page-subtitle">Manage your account</p>
+        <h1 className="page-title">{t('profile.title')}</h1>
+        <p className="page-subtitle">{t('profile.subtitle')}</p>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
 
       <div className="card">
-        <h3 className="card-title">Account Information</h3>
+        <h3 className="card-title">{t('profile.accountInfo')}</h3>
         <div style={{ marginTop: '1rem' }}>
           <div style={{ marginBottom: '0.5rem' }}>
-            <strong>Email:</strong> {user?.email}
+            <strong>{t('profile.email')}:</strong> {user?.email}
           </div>
           <div style={{ marginBottom: '0.5rem' }}>
-            <strong>Role:</strong>{' '}
+            <strong>{t('profile.role')}:</strong>{' '}
             <span className={`badge badge-${user?.role === 'admin' ? 'primary' : 'success'}`}>
-              {user?.role}
+              {user?.role === 'admin' ? t('admin.users.userAdmin') : t('admin.users.userRegular')}
             </span>
           </div>
           <div style={{ marginBottom: '0.5rem' }}>
-            <strong>Terms Accepted:</strong> {formatDate(user?.termsAcceptedAt)}
+            <strong>{t('profile.termsAccepted')}:</strong> {formatDate(user?.termsAcceptedAt)}
           </div>
           <div style={{ marginBottom: '0.5rem' }}>
-            <strong>Recording Consent:</strong>{' '}
+            <strong>{t('profile.recordingConsent')}:</strong>{' '}
             {user?.recordingConsentAt ? (
               <span style={{ color: 'var(--success)' }}>{formatDate(user?.recordingConsentAt)}</span>
             ) : (
-              <span style={{ color: 'var(--text-secondary)' }}>Not yet given</span>
+              <span style={{ color: 'var(--text-secondary)' }}>{t('profile.notYetGiven')}</span>
+            )}
+          </div>
+          <div style={{ marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <strong>{t('profile.validatorStatus')}:</strong>{' '}
+            {isValidator ? (
+              <span className="badge badge-success">{t('profile.validatorEnabled')}</span>
+            ) : hasValidatorRequest ? (
+              <>
+                <span className="badge badge-warning">{t('profile.validatorPending')}</span>
+                <button
+                  type="button"
+                  onClick={handleCancelValidatorRequest}
+                  className="btn btn-outline btn-sm"
+                  disabled={updatingValidator}
+                >
+                  {t('dashboard.cancelValidatorRequest')}
+                </button>
+              </>
+            ) : (
+              <>
+                <span style={{ color: 'var(--text-secondary)' }}>{t('profile.validatorNotEnabled')}</span>
+                <button
+                  type="button"
+                  onClick={handleRequestValidator}
+                  className="btn btn-outline btn-sm"
+                  disabled={updatingValidator}
+                >
+                  {updatingValidator ? t('dashboard.requestingValidatorAccess') : t('dashboard.requestValidatorAccess')}
+                </button>
+              </>
             )}
           </div>
         </div>
       </div>
 
       <div className="card mt-4">
-        <h3 className="card-title">Privacy & Data</h3>
+        <h3 className="card-title">{t('profile.privacyAndData')}</h3>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-          View our <Link to="/privacy">Privacy Policy</Link> and <Link to="/terms">Terms of Service</Link>.
+          {t('profile.viewPolicies')} <Link to="/privacy">{t('legal.privacyPolicy')}</Link> {t('auth.and')} <Link to="/terms">{t('legal.termsOfService')}</Link>.
         </p>
         <button
           onClick={handleExportData}
           className="btn btn-primary"
           disabled={exporting}
         >
-          {exporting ? 'Exporting...' : 'Export My Data'}
+          {exporting ? t('profile.exporting') : t('profile.exportMyData')}
         </button>
         <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.5rem' }}>
-          Download all your personal data including account info, recordings, and validations.
+          {t('profile.exportDescription')}
         </p>
       </div>
 
       {stats && (
         <div className="card mt-4">
-          <h3 className="card-title">Your Contributions</h3>
+          <h3 className="card-title">{t('profile.yourContributions')}</h3>
           <div className="stats-grid mt-2">
             <div className="stat-card">
               <div className="stat-value">{stats.total_recordings || 0}</div>
-              <div className="stat-label">Recordings</div>
+              <div className="stat-label">{t('profile.recordings')}</div>
             </div>
             <div className="stat-card">
               <div className="stat-value">{stats.total_validations || 0}</div>
-              <div className="stat-label">Validations</div>
+              <div className="stat-label">{t('profile.validations')}</div>
             </div>
             <div className="stat-card">
               <div className="stat-value">{stats.corpora_contributed || 0}</div>
-              <div className="stat-label">Corpora</div>
+              <div className="stat-label">{t('profile.corpora')}</div>
             </div>
           </div>
         </div>
       )}
 
       <div className="card mt-4">
-        <h3 className="card-title" style={{ color: 'var(--danger)' }}>Danger Zone</h3>
+        <h3 className="card-title" style={{ color: 'var(--danger)' }}>{t('profile.dangerZone')}</h3>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-          Once you delete your account, there is no going back.
+          {t('profile.deleteWarning')}
         </p>
         <button
           onClick={() => setShowDeleteModal(true)}
           className="btn btn-danger"
         >
-          Delete Account
+          {t('profile.deleteAccount')}
         </button>
       </div>
 
@@ -183,7 +245,7 @@ export default function Profile() {
         <div className="modal-overlay" onClick={() => setShowDeleteModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Delete Account</h3>
+              <h3 className="modal-title">{t('profile.deleteAccount')}</h3>
               <button
                 onClick={() => setShowDeleteModal(false)}
                 className="modal-close"
@@ -193,7 +255,7 @@ export default function Profile() {
             </div>
 
             <p style={{ marginBottom: '1rem' }}>
-              Are you sure you want to delete your account? Choose what happens to your data:
+              {t('profile.deleteModalPrompt')}
             </p>
 
             <div className="form-group">
@@ -206,9 +268,9 @@ export default function Profile() {
                   onChange={(e) => setDeleteOption(e.target.value)}
                   style={{ marginRight: '0.5rem' }}
                 />
-                <strong>Delete everything</strong>
+                <strong>{t('profile.deleteEverything')}</strong>
                 <div style={{ marginLeft: '1.5rem', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                  Your account and all recordings will be permanently deleted
+                  {t('profile.deleteEverythingDesc')}
                 </div>
               </label>
 
@@ -221,10 +283,9 @@ export default function Profile() {
                   onChange={(e) => setDeleteOption(e.target.value)}
                   style={{ marginRight: '0.5rem' }}
                 />
-                <strong>Anonymize recordings</strong>
+                <strong>{t('profile.anonymizeRecordings')}</strong>
                 <div style={{ marginLeft: '1.5rem', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                  Your account will be deleted, but your recordings will be kept
-                  anonymously for the training dataset
+                  {t('profile.anonymizeDesc')}
                 </div>
               </label>
             </div>
@@ -235,14 +296,14 @@ export default function Profile() {
                 className="btn btn-outline"
                 disabled={deleting}
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={handleDeleteAccount}
                 className="btn btn-danger"
                 disabled={deleting}
               >
-                {deleting ? 'Deleting...' : 'Confirm Delete'}
+                {deleting ? t('profile.deleting') : t('profile.confirmDelete')}
               </button>
             </div>
           </div>

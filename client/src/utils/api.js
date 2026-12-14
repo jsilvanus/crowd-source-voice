@@ -1,4 +1,11 @@
-const API_BASE = '/api';
+export function getBasePath() {
+  if (typeof window !== 'undefined' && typeof window.__BASE_PATH__ === 'string') {
+    return window.__BASE_PATH__;
+  }
+  return '';
+}
+
+const getApiBase = () => `${getBasePath()}/api`;
 
 class ApiClient {
   async request(method, path, data = null, options = {}) {
@@ -20,7 +27,7 @@ class ApiClient {
       config.body = data;
     }
 
-    const response = await fetch(`${API_BASE}${path}`, config);
+    const response = await fetch(`${getApiBase()}${path}`, config);
 
     // Handle non-JSON responses (like CSV downloads)
     const contentType = response.headers.get('content-type');
@@ -75,7 +82,7 @@ class ApiClient {
       const xhr = new XMLHttpRequest();
       const token = localStorage.getItem('token');
 
-      xhr.open('POST', `${API_BASE}${path}`);
+      xhr.open('POST', `${getApiBase()}${path}`);
 
       if (token) {
         xhr.setRequestHeader('Authorization', `Bearer ${token}`);

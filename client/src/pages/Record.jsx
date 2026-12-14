@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useI18n } from '../contexts/I18nContext';
 import AudioRecorder, { AUDIO_CONSTRAINTS } from '../utils/audioRecorder';
 import Waveform, { StaticWaveform } from '../components/Waveform';
 import ProgressBar from '../components/ProgressBar';
@@ -9,6 +10,7 @@ import ProgressBar from '../components/ProgressBar';
 export default function Record() {
   const { corpusId } = useParams();
   const { hasRecordingConsent, giveRecordingConsent } = useAuth();
+  const { t } = useI18n();
   const [consentLoading, setConsentLoading] = useState(false);
 
   const [corpus, setCorpus] = useState(null);
@@ -59,7 +61,7 @@ export default function Record() {
       setCorpus(corpusRes.data);
       setPrompt(promptRes.data.prompt);
     } catch (err) {
-      setError('Failed to load data');
+      setError(t('recording.loadError'));
     } finally {
       setLoading(false);
     }
@@ -79,7 +81,7 @@ export default function Record() {
       const response = await api.get(`/prompt?corpus_id=${corpusId}`);
       setPrompt(response.data.prompt);
     } catch (err) {
-      setError('Failed to load next prompt');
+      setError(t('recording.loadNextError'));
     }
   };
 
@@ -122,7 +124,7 @@ export default function Record() {
       updateDuration();
 
     } catch (err) {
-      setError('Could not access microphone. Please check permissions.');
+      setError(t('recording.microphoneError'));
     }
   };
 
@@ -161,7 +163,7 @@ export default function Record() {
 
     // Check if recording is valid
     if (analysis && !analysis.isValid) {
-      setError('Please fix the issues with your recording before submitting.');
+      setError(t('recording.fixIssuesError'));
       return;
     }
 
@@ -179,14 +181,14 @@ export default function Record() {
         onProgress: (percent) => setUploadProgress(percent)
       });
 
-      setMessage('Recording submitted successfully!');
+      setMessage(t('recording.submittedSuccess'));
       setUploadProgress(0);
 
       // Load next prompt after a short delay
       setTimeout(loadNextPrompt, 1500);
 
     } catch (err) {
-      setError(err.message || 'Failed to submit recording');
+      setError(err.message || t('recording.submitError'));
     } finally {
       setUploading(false);
     }
@@ -199,7 +201,7 @@ export default function Record() {
       await api.post(`/prompt/${prompt.id}/skip`);
       loadNextPrompt();
     } catch (err) {
-      setError('Failed to skip prompt');
+      setError(t('recording.skipError'));
     }
   };
 
@@ -209,12 +211,37 @@ export default function Record() {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const getIssueMessage = (issue) => {
+    switch (issue.type) {
+      case 'too_short':
+        return t('recording.issues.too_short', {
+          duration: duration.toFixed(1),
+          min: AUDIO_CONSTRAINTS.MIN_DURATION
+        });
+      case 'too_long':
+        return t('recording.issues.too_long', {
+          duration: duration.toFixed(1),
+          max: AUDIO_CONSTRAINTS.MAX_DURATION
+        });
+      case 'too_silent':
+        return t('recording.issues.too_silent', {
+          percent: Math.round((analysis?.silenceRatio || 0) * 100)
+        });
+      case 'too_quiet':
+        return t('recording.issues.too_quiet');
+      case 'clipping':
+        return t('recording.issues.clipping');
+      default:
+        return issue.message;
+    }
+  };
+
   const handleGiveConsent = async () => {
     setConsentLoading(true);
     try {
       await giveRecordingConsent();
     } catch (err) {
-      setError('Failed to save consent. Please try again.');
+      setError(t('recording.consentSaveError'));
     } finally {
       setConsentLoading(false);
     }
@@ -234,14 +261,14 @@ export default function Record() {
       <div className="page">
         <div className="page-header">
           <Link to="/" className="btn btn-outline btn-sm mb-2">
-            Back to Dashboard
+            {t('recording.backToDashboard')}
           </Link>
-          <h1 className="page-title">Recording Consent Required</h1>
+          <h1 className="page-title">{t('recording.consentRequired')}</h1>
         </div>
 
         <div className="card" style={{ maxWidth: 600, margin: '0 auto' }}>
-          <h3>Before you start recording</h3>
-          <p>Please read and accept the following to continue:</p>
+          <h3>{t('recording.beforeRecording')}</h3>
+          <p>{t('recording.readAndAccept')}</p>
 
           <div style={{
             background: 'var(--background)',
@@ -251,35 +278,35 @@ export default function Record() {
             marginBottom: '1rem',
             fontSize: '0.875rem'
           }}>
-            <p><strong>By recording, I understand and agree that:</strong></p>
+            <p><strong>{t('recording.consentAgreementIntro')}</strong></p>
             <ul style={{ paddingLeft: '1.5rem', marginTop: '0.5rem' }}>
-              <li>My voice recordings will be used to create speech recognition and synthesis datasets</li>
-              <li>Recordings may be shared publicly for research purposes</li>
-              <li>Recordings will be associated with anonymized IDs, not my email</li>
-              <li>I can delete my recordings or anonymize them at any time from my Profile</li>
-              <li>Once anonymized or included in released datasets, recordings cannot be withdrawn</li>
+              <li>{t('recording.consentItems.usage')}</li>
+              <li>{t('recording.consentItems.sharing')}</li>
+              <li>{t('recording.consentItems.anonymized')}</li>
+              <li>{t('recording.consentItems.deletion')}</li>
+              <li>{t('recording.consentItems.withdrawal')}</li>
             </ul>
           </div>
 
           <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-            For more information, see our{' '}
-            <Link to="/privacy" target="_blank">Privacy Policy</Link>
-            {' '}and{' '}
-            <Link to="/terms" target="_blank">Terms of Service</Link>.
+            {t('recording.moreInfo')}{' '}
+            <Link to="/privacy" target="_blank">{t('legal.privacyPolicy')}</Link>
+            {' '}{t('auth.and')}{' '}
+            <Link to="/terms" target="_blank">{t('legal.termsOfService')}</Link>.
           </p>
 
           {error && <div className="alert alert-error">{error}</div>}
 
-          <div className="flex gap-2 mt-4">
+          <div className="flex gap-2 mt-4 flex-wrap">
             <Link to="/" className="btn btn-outline">
-              Go Back
+              {t('recording.goBack')}
             </Link>
             <button
               onClick={handleGiveConsent}
               className="btn btn-primary"
               disabled={consentLoading}
             >
-              {consentLoading ? 'Saving...' : 'I Agree - Start Recording'}
+              {consentLoading ? t('recording.saving') : t('recording.agreeAndStart')}
             </button>
           </div>
         </div>
@@ -291,11 +318,11 @@ export default function Record() {
     <div className="page">
       <div className="page-header">
         <Link to="/" className="btn btn-outline btn-sm mb-2">
-          Back to Dashboard
+          {t('recording.backToDashboard')}
         </Link>
-        <h1 className="page-title">{corpus?.name || 'Recording'}</h1>
+        <h1 className="page-title">{corpus?.name || t('recording.title')}</h1>
         <p className="page-subtitle">
-          {corpus?.language} - {corpus?.type === 'music' ? 'Music notation' : 'Text'}
+          {corpus?.language} - {corpus?.type === 'music' ? t('recording.musicNotation') : t('recording.textType')}
         </p>
       </div>
 
@@ -304,10 +331,10 @@ export default function Record() {
 
       {!prompt ? (
         <div className="card text-center">
-          <h3>All done!</h3>
-          <p>You have recorded all available prompts for this corpus.</p>
+          <h3>{t('recording.allDone')}</h3>
+          <p>{t('recording.completedAllPrompts')}</p>
           <Link to="/" className="btn btn-primary mt-2">
-            Back to Dashboard
+            {t('recording.backToDashboard')}
           </Link>
         </div>
       ) : (
@@ -337,16 +364,19 @@ export default function Record() {
             )}
             {!isRecording && !audioSamples && (
               <div style={{
-                width: 500,
+                width: '100%',
+                maxWidth: 500,
                 height: 80,
-                background: '#f1f5f9',
+                background: 'var(--background)',
+                border: '1px solid var(--border)',
                 borderRadius: 8,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#94a3b8'
+                color: 'var(--text-secondary)',
+                padding: '0 0.75rem'
               }}>
-                Click REC to start recording
+                {t('recording.clickToRecord')}
               </div>
             )}
           </div>
@@ -357,9 +387,9 @@ export default function Record() {
               <button
                 onClick={startRecording}
                 className="btn btn-primary btn-lg record-btn"
-                title="Start Recording"
+                title={t('recording.startRecordingTitle')}
               >
-                REC
+                {t('recording.rec')}
               </button>
             )}
 
@@ -368,15 +398,15 @@ export default function Record() {
                 <button
                   onClick={stopRecording}
                   className="btn btn-danger btn-lg record-btn recording"
-                  title="Stop Recording"
+                  title={t('recording.stopRecordingTitle')}
                 >
-                  STOP
+                  {t('recording.stop')}
                 </button>
                 <div style={{ marginTop: '1rem', fontSize: '1.5rem', fontWeight: 'bold' }}>
                   {formatDuration(duration)}
                   {duration > AUDIO_CONSTRAINTS.MAX_DURATION - 5 && (
                     <span style={{ color: 'var(--warning)', fontSize: '0.875rem', marginLeft: '0.5rem' }}>
-                      (max {AUDIO_CONSTRAINTS.MAX_DURATION}s)
+                      ({t('recording.maxDuration', { seconds: AUDIO_CONSTRAINTS.MAX_DURATION })})
                     </span>
                   )}
                 </div>
@@ -404,7 +434,7 @@ export default function Record() {
                             className={`alert ${['too_short', 'too_long', 'too_silent'].includes(issue.type) ? 'alert-error' : 'alert-info'}`}
                             style={{ marginBottom: '0.5rem', padding: '0.5rem 1rem' }}
                           >
-                            {issue.message}
+                            {getIssueMessage(issue)}
                           </div>
                         ))}
                       </div>
@@ -413,16 +443,17 @@ export default function Record() {
                     {/* Stats */}
                     <div style={{
                       display: 'flex',
-                      gap: '1rem',
+                      flexWrap: 'wrap',
+                      gap: '0.5rem 1rem',
                       justifyContent: 'center',
                       fontSize: '0.875rem',
                       color: 'var(--text-secondary)'
                     }}>
-                      <span>Duration: {formatDuration(duration)}</span>
+                      <span>{t('recording.duration')}: {formatDuration(duration)}</span>
                       <span>|</span>
-                      <span>Silence: {Math.round(analysis.silenceRatio * 100)}%</span>
+                      <span>{t('recording.silence')}: {Math.round(analysis.silenceRatio * 100)}%</span>
                       <span>|</span>
-                      <span>Peak: {Math.round(analysis.peakAmplitude * 100)}%</span>
+                      <span>{t('recording.peak')}: {Math.round(analysis.peakAmplitude * 100)}%</span>
                       <span>|</span>
                       <span>WAV 16kHz</span>
                     </div>
@@ -435,21 +466,21 @@ export default function Record() {
                   </div>
                 )}
 
-                <div className="flex flex-center gap-2">
+                <div className="flex flex-center gap-2 flex-wrap">
                   <button
                     onClick={discardRecording}
                     className="btn btn-outline"
                     disabled={uploading}
                   >
-                    Re-record
+                    {t('recording.reRecord')}
                   </button>
                   <button
                     onClick={submitRecording}
                     className="btn btn-success btn-lg"
                     disabled={uploading || (analysis && !analysis.isValid)}
-                    title={analysis && !analysis.isValid ? 'Fix issues before submitting' : ''}
+                    title={analysis && !analysis.isValid ? t('recording.fixIssuesTitle') : ''}
                   >
-                    {uploading ? `Uploading ${uploadProgress}%` : 'Submit Recording'}
+                    {uploading ? `${t('recording.uploading')} ${uploadProgress}%` : t('recording.submitRecording')}
                   </button>
                 </div>
               </div>
@@ -463,21 +494,21 @@ export default function Record() {
               className="btn btn-outline btn-sm"
               disabled={isRecording}
             >
-              Skip this prompt
+              {t('recording.skipPrompt')}
             </button>
           )}
         </div>
       )}
 
       <div className="card mt-4">
-        <h3 className="card-title">Recording Requirements</h3>
+        <h3 className="card-title">{t('recording.requirements')}</h3>
         <ul style={{ paddingLeft: '1.5rem', color: 'var(--text-secondary)' }}>
-          <li>Duration: {AUDIO_CONSTRAINTS.MIN_DURATION}s - {AUDIO_CONSTRAINTS.MAX_DURATION}s</li>
-          <li>Less than {Math.round(AUDIO_CONSTRAINTS.MAX_SILENCE_RATIO * 100)}% silence</li>
-          <li>Speak clearly at a natural pace</li>
-          <li>Find a quiet environment</li>
+          <li>{t('recording.duration')}: {AUDIO_CONSTRAINTS.MIN_DURATION}s - {AUDIO_CONSTRAINTS.MAX_DURATION}s</li>
+          <li>{t('recording.silenceMax', { percent: Math.round(AUDIO_CONSTRAINTS.MAX_SILENCE_RATIO * 100) })}</li>
+          <li>{t('recording.speakClearly')}</li>
+          <li>{t('recording.quietEnvironment')}</li>
           {corpus?.type === 'music' && (
-            <li>Sing or hum the melody as naturally as possible</li>
+            <li>{t('recording.singNaturally')}</li>
           )}
         </ul>
       </div>

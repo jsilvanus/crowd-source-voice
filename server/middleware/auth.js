@@ -15,7 +15,7 @@ export const authenticate = async (req, res, next) => {
     const decoded = jwt.verify(token, JWT_SECRET);
 
     const result = await query(
-      'SELECT id, email, role, terms_accepted_at, recording_consent_at FROM users WHERE id = $1',
+      'SELECT id, email, role, terms_accepted_at, recording_consent_at, is_validator, validator_requested_at FROM users WHERE id = $1',
       [decoded.userId]
     );
 
@@ -29,7 +29,9 @@ export const authenticate = async (req, res, next) => {
       email: user.email,
       role: user.role,
       termsAcceptedAt: user.terms_accepted_at,
-      recordingConsentAt: user.recording_consent_at
+      recordingConsentAt: user.recording_consent_at,
+      isValidator: Boolean(user.is_validator),
+      validatorRequestedAt: user.validator_requested_at
     };
     next();
   } catch (error) {
@@ -43,6 +45,13 @@ export const authenticate = async (req, res, next) => {
 export const requireAdmin = (req, res, next) => {
   if (req.user.role !== 'admin') {
     return res.status(403).json({ error: 'Admin access required' });
+  }
+  next();
+};
+
+export const requireValidator = (req, res, next) => {
+  if (req.user.role !== 'admin' && !req.user.isValidator) {
+    return res.status(403).json({ error: 'Validator access required' });
   }
   next();
 };

@@ -82,6 +82,7 @@ router.get('/users', async (req, res, next) => {
     const result = await query(`
       SELECT
         u.id, u.email, u.role, u.created_at, u.terms_accepted_at, u.recording_consent_at,
+        u.is_validator, u.validator_requested_at,
         COUNT(DISTINCT r.id) as recording_count,
         COUNT(DISTINCT v.id) as validation_count
       FROM users u
@@ -108,6 +109,7 @@ router.get('/users/:id', async (req, res, next) => {
     const userResult = await query(`
       SELECT
         u.id, u.email, u.role, u.created_at, u.terms_accepted_at, u.recording_consent_at,
+        u.is_validator, u.validator_requested_at,
         COUNT(DISTINCT r.id) as recording_count,
         COUNT(DISTINCT v.id) as validation_count
       FROM users u
@@ -156,6 +158,37 @@ router.put('/users/:id/role', async (req, res, next) => {
 
     res.json({
       message: `User role updated to ${role}`,
+      user: result.rows[0]
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /admin/users/:id/validator - Enable/disable validator access (or approve/decline request)
+router.put('/users/:id/validator', async (req, res, next) => {
+  try {
+    const userId = parseId(req.params.id);
+    if (!userId) {
+      return res.status(400).json({ error: 'Invalid user id' });
+    }
+
+    const { isValidator } = req.body;
+    if (typeof isValidator !== 'boolean') {
+      return res.status(400).json({ error: 'isValidator must be a boolean' });
+    }
+
+    const result = await query(
+      'UPDATE users SET is_validator = $1, validator_requested_at = NULL WHERE id = $2 RETURNING id, email, role, is_validator, validator_requested_at',
+      [isValidator, userId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({
+      message: isValidator ? 'Validator access enabled' : 'Validator access disabled',
       user: result.rows[0]
     });
   } catch (error) {

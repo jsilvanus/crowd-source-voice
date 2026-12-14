@@ -35,7 +35,7 @@ router.post('/register', [
 
     // Create user with terms acceptance timestamp
     const result = await query(
-      'INSERT INTO users (email, password_hash, terms_accepted_at) VALUES ($1, $2, NOW()) RETURNING id, email, role, terms_accepted_at, recording_consent_at',
+      'INSERT INTO users (email, password_hash, terms_accepted_at) VALUES ($1, $2, NOW()) RETURNING id, email, role, terms_accepted_at, recording_consent_at, is_validator, validator_requested_at',
       [email, passwordHash]
     );
 
@@ -48,7 +48,9 @@ router.post('/register', [
         email: user.email,
         role: user.role,
         termsAcceptedAt: user.terms_accepted_at,
-        recordingConsentAt: user.recording_consent_at
+        recordingConsentAt: user.recording_consent_at,
+        isValidator: Boolean(user.is_validator),
+        validatorRequestedAt: user.validator_requested_at
       },
       token
     });
@@ -92,7 +94,9 @@ router.post('/login', [
         email: user.email,
         role: user.role,
         termsAcceptedAt: user.terms_accepted_at,
-        recordingConsentAt: user.recording_consent_at
+        recordingConsentAt: user.recording_consent_at,
+        isValidator: Boolean(user.is_validator),
+        validatorRequestedAt: user.validator_requested_at
       },
       token
     });

@@ -2,6 +2,8 @@
 // (e.g. JWT_SECRET in middleware/auth.js)
 import 'dotenv/config';
 
+import crypto from 'crypto';
+import fs from 'fs';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
@@ -17,6 +19,7 @@ import validationRoutes from './routes/validation.js';
 import userRoutes from './routes/user.js';
 import exportRoutes from './routes/export.js';
 import adminRoutes from './routes/admin.js';
+import { publicBrandingRouter, adminBrandingRouter } from './routes/branding.js';
 import { getDiskSpaceStatus } from './middleware/diskSpace.js';
 import { authenticate, requireAdmin } from './middleware/auth.js';
 import logger from './utils/logger.js';
@@ -68,27 +71,43 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/branding', publicBrandingRouter);
 app.use('/api/corpus', corpusRoutes);
 app.use('/api/prompt', promptRoutes);
 app.use('/api/recording', recordingRoutes);
 app.use('/api/validation', validationRoutes);
 app.use('/api/me', userRoutes);
 app.use('/api/export', exportRoutes);
+app.use('/api/admin/branding', adminBrandingRouter);
 app.use('/api/admin', adminRoutes);
 
-// Health check
-app.get('/api/health', (req, res) => {
+// Health checks (/healthz per riihimaki-apps deploy-template, /api/health preserved)
+const healthHandler = (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
+};
+app.get('/healthz', healthHandler);
+app.get('/api/health', healthHandler);
 
 // Disk space status (admin only)
 app.get('/api/disk-space', authenticate, requireAdmin, getDiskSpaceStatus);
 
-// Prometheus metrics. Unauthenticated (scrapers don't carry a JWT) — keep
-// this endpoint off any public router; expose it only on an internal
-// network/Traefik entrypoint reachable by Prometheus.
+function matchesMetricsToken(authHeader) {
+  const expected = process.env.METRICS_BEARER_TOKEN;
+  if (!expected) return true;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+  const provided = authHeader.slice(7);
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// Prometheus metrics. Protected by METRICS_BEARER_TOKEN when set; open on
+// internal network when unset.
 app.get('/metrics', async (req, res, next) => {
   try {
+    if (!matchesMetricsToken(req.headers.authorization)) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
     res.set('Content-Type', metricsRegister.contentType);
     res.send(await metricsRegister.metrics());
   } catch (error) {
@@ -98,10 +117,26 @@ app.get('/metrics', async (req, res, next) => {
 
 // Serve static files in production
 if (process.env.NODE_ENV === 'production') {
-  app.use(express.static(path.join(__dirname, '../client/dist')));
+  const distDir = path.join(__dirname, '../client/dist');
+  const rawBase = process.env.BASE_PATH || process.env.DOMAIN_PATH || '';
+  const basePath = rawBase && rawBase !== '/' ? `/${rawBase.replace(/^\/+|\/+$/g, '')}` : '';
+  const indexHtmlPath = path.join(distDir, 'index.html');
+  let cachedHtml = null;
+
+  const getIndexHtml = () => {
+    if (!cachedHtml) {
+      const html = fs.readFileSync(indexHtmlPath, 'utf-8');
+      cachedHtml = basePath
+        ? html.replace('</head>', `<script>window.__BASE_PATH__=${JSON.stringify(basePath)};</script></head>`)
+        : html;
+    }
+    return cachedHtml;
+  };
+
+  app.use(express.static(distDir, { index: false }));
 
   app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, '../client/dist/index.html'));
+    res.type('html').send(getIndexHtml());
   });
 }
 

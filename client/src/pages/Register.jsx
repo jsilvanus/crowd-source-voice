@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useI18n } from '../contexts/I18nContext';
 
 export default function Register() {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -17,17 +19,17 @@ export default function Register() {
     setError('');
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('auth.passwordMismatch'));
       return;
     }
 
     if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+      setError(t('auth.passwordTooShort'));
       return;
     }
 
     if (!acceptTerms) {
-      setError('You must accept the Terms of Service and Privacy Policy');
+      setError(t('auth.mustAcceptTerms'));
       return;
     }
 
@@ -37,7 +39,7 @@ export default function Register() {
       await register(email, password, acceptTerms);
       navigate('/');
     } catch (err) {
-      setError(err.message || 'Registration failed');
+      setError(err.message || t('auth.registrationFailed'));
     } finally {
       setLoading(false);
     }
@@ -47,8 +49,8 @@ export default function Register() {
     <div className="page">
       <div style={{ maxWidth: 400, margin: '0 auto' }}>
         <div className="page-header text-center">
-          <h1 className="page-title">Register</h1>
-          <p className="page-subtitle">Create an account to contribute</p>
+          <h1 className="page-title">{t('auth.register')}</h1>
+          <p className="page-subtitle">{t('auth.createAccountSubtitle')}</p>
         </div>
 
         <div className="card">
@@ -56,7 +58,7 @@ export default function Register() {
 
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label className="form-label">Email</label>
+              <label className="form-label">{t('auth.email')}</label>
               <input
                 type="email"
                 className="form-input"
@@ -67,7 +69,7 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Password</label>
+              <label className="form-label">{t('auth.password')}</label>
               <input
                 type="password"
                 className="form-input"
@@ -79,7 +81,7 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Confirm Password</label>
+              <label className="form-label">{t('auth.confirmPassword')}</label>
               <input
                 type="password"
                 className="form-input"
@@ -98,10 +100,10 @@ export default function Register() {
                   style={{ marginTop: '4px' }}
                 />
                 <span style={{ fontSize: '0.875rem' }}>
-                  I have read and agree to the{' '}
-                  <Link to="/terms" target="_blank">Terms of Service</Link>
-                  {' '}and{' '}
-                  <Link to="/privacy" target="_blank">Privacy Policy</Link>.
+                  {t('auth.acceptTerms')}{' '}
+                  <Link to="/terms" target="_blank">{t('auth.termsOfService')}</Link>
+                  {' '}{t('auth.and')}{' '}
+                  <Link to="/privacy" target="_blank">{t('auth.privacyPolicy')}</Link>.
                 </span>
               </label>
             </div>
@@ -112,12 +114,12 @@ export default function Register() {
               style={{ width: '100%' }}
               disabled={loading}
             >
-              {loading ? 'Creating account...' : 'Register'}
+              {loading ? t('auth.registering') : t('auth.registerButton')}
             </button>
           </form>
 
           <p className="text-center mt-2">
-            Already have an account? <Link to="/login">Login</Link>
+            {t('auth.hasAccount')} <Link to="/login">{t('auth.login')}</Link>
           </p>
         </div>
       </div>
