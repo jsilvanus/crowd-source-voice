@@ -4,7 +4,7 @@ import { authenticate, requireAdmin } from '../middleware/auth.js';
 import {
   createUploadMiddleware,
   deleteStoredFile,
-  resolveFileUrl,
+  getFileUrl,
   SAFE_IMAGE_EXTENSIONS
 } from '../utils/storage.js';
 
@@ -37,7 +37,7 @@ async function readBrandingSettings() {
 
   let logoUrl = null;
   if (rawLogo) {
-    logoUrl = isExternalOrRootUrl(rawLogo) ? rawLogo : await resolveFileUrl(rawLogo);
+    logoUrl = isExternalOrRootUrl(rawLogo) ? rawLogo : await getFileUrl(rawLogo);
   }
 
   return { appName, logoUrl, rawLogo };

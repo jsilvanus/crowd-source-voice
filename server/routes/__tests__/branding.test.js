@@ -4,7 +4,7 @@ import request from 'supertest';
 
 const mockQuery = jest.fn();
 const mockDeleteStoredFile = jest.fn();
-const mockResolveFileUrl = jest.fn(async (key) => `/uploads/${key}`);
+const mockGetFileUrl = jest.fn(async (key) => `/uploads/${key}`);
 
 jest.unstable_mockModule('../../db/index.js', () => ({
   query: mockQuery,
@@ -29,7 +29,7 @@ jest.unstable_mockModule('../../utils/storage.js', () => ({
   SAFE_IMAGE_EXTENSIONS: { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' },
   createUploadMiddleware: () => ({ single: () => (req, res, next) => next() }),
   deleteStoredFile: mockDeleteStoredFile,
-  resolveFileUrl: mockResolveFileUrl
+  getFileUrl: mockGetFileUrl
 }));
 
 const { publicBrandingRouter, adminBrandingRouter } = await import('../branding.js');
