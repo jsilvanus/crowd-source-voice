@@ -58,6 +58,13 @@ describe('job specs', () => {
     expect(spec.ffmpeg.durationMs).toBe(2000);
   });
 
+  test('normalise supports 48 kHz for music corpora', () => {
+    const spec = buildNormaliseSpec({
+      id: 'cs-norm-music', inputUri: 'file:///x.wav', outputUri: 'file:///n.wav', requires, durationMs: 2000, sampleRate: 48000
+    });
+    expect(spec.ffmpeg.args).toEqual(expect.arrayContaining(['-ac', '1', '-ar', '48000', '{{output:out}}']));
+  });
+
   test('analysis overrides the fleet loglevel and uses a quiet ebur128 frame log', () => {
     const spec = buildAnalysisSpec({ id: 'cs-metrics-abc', inputUri: 'file:///x.wav', requires });
     const args = spec.ffmpeg.args;

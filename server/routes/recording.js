@@ -66,7 +66,7 @@ router.post('/', authenticate, checkDiskSpace, upload.single('audio'), async (re
     }
 
     // Verify prompt exists
-    const promptResult = await query('SELECT id FROM prompts WHERE id = $1', [prompt_id]);
+    const promptResult = await query('SELECT id, type FROM prompts WHERE id = $1', [prompt_id]);
     if (promptResult.rows.length === 0) {
       // Clean up uploaded file
       await deleteStoredFile(req.file.storageKey);
@@ -105,7 +105,8 @@ router.post('/', authenticate, checkDiskSpace, upload.single('audio'), async (re
 
     if (media) {
       // Metrics and the normalised copy run in the background; the response does not wait.
-      scheduleAnalysis(media, row.id, req.file.storageKey, durationValue, query);
+      const sampleRate = promptResult.rows[0].type === 'music' ? 48000 : 16000;
+      scheduleAnalysis(media, row.id, req.file.storageKey, durationValue, query, { sampleRate });
     }
 
     res.status(201).json(await attachFileUrl(row));

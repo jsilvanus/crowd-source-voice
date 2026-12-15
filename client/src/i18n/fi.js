@@ -126,7 +126,7 @@ export default {
     readAndAccept: 'Lue ja hyväksy seuraavat jatkaaksesi:',
     consentAgreementIntro: 'Nauhoittamalla ymmärrän ja hyväksyn, että:',
     consentItems: {
-      usage: 'Ääninauhoituksiani käytetään puheentunnistus- ja puhesynteesiaineistojen luomiseen',
+      usage: 'Ääni- ja laulunauhoituksiani käytetään puheen-, laulun- ja musiikintunnistus- sekä synteesiaineistojen luomiseen',
       sharing: 'Nauhoituksia voidaan jakaa julkisesti tutkimustarkoituksiin',
       anonymized: 'Nauhoitukset yhdistetään anonymisoituihin tunnisteisiin, ei sähköpostiosoitteeseeni',
       deletion: 'Voin poistaa nauhoitukseni tai anonymisoida ne milloin tahansa profiilissani',
@@ -155,6 +155,11 @@ export default {
     speakClearly: 'Puhu selkeästi luonnollisella nopeudella',
     quietEnvironment: 'Etsi rauhallinen ympäristö',
     singNaturally: 'Laula tai hyräile melodia mahdollisimman luonnollisesti',
+    playStartingNote: 'Soita aloitusääni',
+    playMelody: 'Soita melodia',
+    stopMelody: 'Pysäytä melodia',
+    showAbcSource: 'Näytä ABC',
+    hideAbcSource: 'Piilota ABC',
     silence: 'Hiljaisuus',
     peak: 'Huippu',
     issues: {

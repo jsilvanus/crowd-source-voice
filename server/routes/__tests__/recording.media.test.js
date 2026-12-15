@@ -63,7 +63,7 @@ beforeEach(() => {
   resetMediaRuntimeForTests();
   query.mockImplementation(async (sql) => {
     if (sql.includes('FROM users WHERE id')) return { rows: [user] };
-    if (sql.startsWith('SELECT id FROM prompts')) return { rows: [{ id: 42 }] };
+    if (sql.includes('FROM prompts')) return { rows: [{ id: 42, type: 'text' }] };
     if (sql.startsWith('SELECT id FROM recordings')) return { rows: [] };
     if (sql.startsWith('INSERT INTO recordings')) return { rows: [{ id: 7, prompt_id: 42, file_path: 'x', duration: 2 }] };
     return { rows: [] };

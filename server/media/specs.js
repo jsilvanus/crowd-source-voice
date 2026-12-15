@@ -15,10 +15,14 @@ const DECODE_ARGS = ['-xerror', '-i', '{{input:in}}', '-map', '0:a:0', '-f', 'nu
 const ANALYSIS_FILTER = 'silencedetect=noise=-50dB:d=0.5,ebur128=peak=true:framelog=quiet';
 const ANALYSIS_ARGS = ['-loglevel', 'info', '-i', '{{input:in}}', '-map', '0:a:0', '-af', ANALYSIS_FILTER, '-f', 'null', '-'];
 
-const NORMALISE_ARGS = [
-  '-y', '-i', '{{input:in}}', '-map', '0:a:0',
-  '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '{{output:out}}'
-];
+const DEFAULT_NORMALISE_SAMPLE_RATE = 16000;
+
+function normaliseArgsFor(sampleRate = DEFAULT_NORMALISE_SAMPLE_RATE) {
+  return [
+    '-y', '-i', '{{input:in}}', '-map', '0:a:0',
+    '-ac', '1', '-ar', String(sampleRate), '-c:a', 'pcm_s16le', '{{output:out}}'
+  ];
+}
 
 // Error codes that mean the input itself is bad (reject the upload), as opposed to
 // a fleet problem (503). These come from fffleet when ffprobe/ffmpeg exit non-zero.
@@ -55,11 +59,11 @@ export function buildAnalysisSpec({ id, inputUri, requires, durationMs }) {
   });
 }
 
-export function buildNormaliseSpec({ id, inputUri, outputUri, requires, durationMs }) {
+export function buildNormaliseSpec({ id, inputUri, outputUri, requires, durationMs, sampleRate = DEFAULT_NORMALISE_SAMPLE_RATE }) {
   return base(id, 'audio-normalise', requires, {
     inputs: [{ name: 'in', uri: inputUri }],
     outputs: [{ name: 'out', uri: outputUri, contentType: 'audio/wav' }],
-    ffmpeg: { args: NORMALISE_ARGS, ...(durationMs ? { durationMs } : {}) },
+    ffmpeg: { args: normaliseArgsFor(sampleRate), ...(durationMs ? { durationMs } : {}) },
     timeoutMs: 300_000
   });
 }

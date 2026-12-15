@@ -74,7 +74,7 @@ export async function verifyUpload(runtime, storageKey) {
  * Computes metrics and writes the normalised copy. Returns what to store on the
  * recording row. Throws on fleet or job failure; the caller logs and moves on.
  */
-export async function analyseUpload(runtime, storageKey, durationSec) {
+export async function analyseUpload(runtime, storageKey, durationSec, { sampleRate = 16000 } = {}) {
   const input = mediaLocation(runtime, storageKey);
   const durationMs = durationSec ? Math.round(durationSec * 1000) : undefined;
 
@@ -97,7 +97,8 @@ export async function analyseUpload(runtime, storageKey, durationSec) {
     inputUri: input.uri,
     outputUri: output.uri,
     requires: jobRequires(runtime, input.requires),
-    durationMs
+    durationMs,
+    sampleRate
   }));
   if (!normResult.ok) throw new Error('Normalisation job failed');
 
@@ -105,10 +106,10 @@ export async function analyseUpload(runtime, storageKey, durationSec) {
 }
 
 /** Fire-and-forget wrapper: logs IDs and errors only, never audio content or emails. */
-export function scheduleAnalysis(runtime, recordingId, storageKey, durationSec, db) {
+export function scheduleAnalysis(runtime, recordingId, storageKey, durationSec, db, { sampleRate = 16000 } = {}) {
   setImmediate(async () => {
     try {
-      const { metrics, normalisedKey } = await analyseUpload(runtime, storageKey, durationSec);
+      const { metrics, normalisedKey } = await analyseUpload(runtime, storageKey, durationSec, { sampleRate });
       await db(
         'UPDATE recordings SET audio_metrics = $2, normalised_path = $3 WHERE id = $1',
         [recordingId, JSON.stringify(metrics), normalisedKey]
