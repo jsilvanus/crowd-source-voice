@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../contexts/I18nContext';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../utils/api';
+
+const AbcNotation = lazy(() => import('../components/AbcNotation'));
 
 export default function Validate() {
   const { t } = useI18n();
@@ -215,7 +217,13 @@ export default function Validate() {
 
           {/* Prompt Display */}
           <div className={`prompt-display ${recording.prompt_type === 'music' ? 'music' : ''}`}>
-            {recording.prompt_text}
+            {recording.prompt_type === 'music' ? (
+              <Suspense fallback={<pre style={{ margin: 0 }}>{recording.prompt_text}</pre>}>
+                <AbcNotation notation={recording.prompt_text} />
+              </Suspense>
+            ) : (
+              recording.prompt_text
+            )}
           </div>
 
           {/* Audio Player */}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -6,6 +6,8 @@ import { useI18n } from '../contexts/I18nContext';
 import AudioRecorder, { AUDIO_CONSTRAINTS } from '../utils/audioRecorder';
 import Waveform, { StaticWaveform } from '../components/Waveform';
 import ProgressBar from '../components/ProgressBar';
+
+const AbcNotation = lazy(() => import('../components/AbcNotation'));
 
 export default function Record() {
   const { corpusId } = useParams();
@@ -89,10 +91,14 @@ export default function Record() {
     setWaveformData(data);
   }, []);
 
+  const isMusicCorpus = corpus?.type === 'music';
+  const maxDuration = isMusicCorpus ? AUDIO_CONSTRAINTS.MUSIC_MAX_DURATION : AUDIO_CONSTRAINTS.MAX_DURATION;
+
   const startRecording = async () => {
     try {
       recorderRef.current = new AudioRecorder({
-        onWaveformData: handleWaveformData
+        onWaveformData: handleWaveformData,
+        musicMode: isMusicCorpus
       });
       await recorderRef.current.start();
 
@@ -108,12 +114,12 @@ export default function Record() {
           setDuration(elapsed);
 
           // Warn if approaching max duration
-          if (elapsed > AUDIO_CONSTRAINTS.MAX_DURATION - 5 && elapsed < AUDIO_CONSTRAINTS.MAX_DURATION) {
+          if (elapsed > maxDuration - 5 && elapsed < maxDuration) {
             // Will auto-stop at max
           }
 
           // Auto-stop at max duration
-          if (elapsed >= AUDIO_CONSTRAINTS.MAX_DURATION) {
+          if (elapsed >= maxDuration) {
             stopRecording();
             return;
           }
@@ -340,8 +346,14 @@ export default function Record() {
       ) : (
         <div className="card recorder">
           {/* Prompt Display */}
-          <div className={`prompt-display ${corpus?.type === 'music' ? 'music' : ''}`}>
-            {prompt.text}
+          <div className={`prompt-display ${isMusicCorpus ? 'music' : ''}`}>
+            {isMusicCorpus ? (
+              <Suspense fallback={<pre style={{ margin: 0 }}>{prompt.text}</pre>}>
+                <AbcNotation notation={prompt.text} />
+              </Suspense>
+            ) : (
+              prompt.text
+            )}
           </div>
 
           {/* Waveform Visualization */}
@@ -404,9 +416,9 @@ export default function Record() {
                 </button>
                 <div style={{ marginTop: '1rem', fontSize: '1.5rem', fontWeight: 'bold' }}>
                   {formatDuration(duration)}
-                  {duration > AUDIO_CONSTRAINTS.MAX_DURATION - 5 && (
+                  {duration > maxDuration - 5 && (
                     <span style={{ color: 'var(--warning)', fontSize: '0.875rem', marginLeft: '0.5rem' }}>
-                      ({t('recording.maxDuration', { seconds: AUDIO_CONSTRAINTS.MAX_DURATION })})
+                      ({t('recording.maxDuration', { seconds: maxDuration })})
                     </span>
                   )}
                 </div>
@@ -503,7 +515,7 @@ export default function Record() {
       <div className="card mt-4">
         <h3 className="card-title">{t('recording.requirements')}</h3>
         <ul style={{ paddingLeft: '1.5rem', color: 'var(--text-secondary)' }}>
-          <li>{t('recording.duration')}: {AUDIO_CONSTRAINTS.MIN_DURATION}s - {AUDIO_CONSTRAINTS.MAX_DURATION}s</li>
+          <li>{t('recording.duration')}: {AUDIO_CONSTRAINTS.MIN_DURATION}s - {maxDuration}s</li>
           <li>{t('recording.silenceMax', { percent: Math.round(AUDIO_CONSTRAINTS.MAX_SILENCE_RATIO * 100) })}</li>
           <li>{t('recording.speakClearly')}</li>
           <li>{t('recording.quietEnvironment')}</li>

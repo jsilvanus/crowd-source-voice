@@ -38,6 +38,27 @@ describe('AudioRecorder', () => {
         }
       });
     });
+
+    test('uses 48kHz and disables voice processing in musicMode', async () => {
+      const musicRecorder = new AudioRecorder({ musicMode: true });
+      await musicRecorder.start();
+
+      expect(musicRecorder.audioContext.sampleRate).toBe(48000);
+      expect(musicRecorder.maxDuration).toBe(90);
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
+        audio: {
+          channelCount: 1,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      });
+
+      musicRecorder.audioChunks.push(new Float32Array(48000));
+      const result = musicRecorder.stop();
+      expect(result.sampleRate).toBe(48000);
+      expect(result.duration).toBeCloseTo(1, 1);
+    });
   });
 
   describe('stop', () => {

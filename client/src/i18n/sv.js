@@ -126,7 +126,7 @@ export default {
     readAndAccept: 'Läs och godkänn följande för att fortsätta:',
     consentAgreementIntro: 'Genom att spela in förstår och godkänner jag att:',
     consentItems: {
-      usage: 'Mina röstinspelningar kommer att användas för att skapa taligenkännings- och talsyntes-dataset',
+      usage: 'Mina röst- och sånginspelningar kommer att användas för att skapa dataset för tal-, sång- och musikigenkänning samt syntes',
       sharing: 'Inspelningar kan delas offentligt för forskningsändamål',
       anonymized: 'Inspelningar kopplas till anonymiserade ID:n, inte min e-post',
       deletion: 'Jag kan radera mina inspelningar eller anonymisera dem när som helst från min profil',
@@ -155,6 +155,11 @@ export default {
     speakClearly: 'Tala tydligt i naturlig takt',
     quietEnvironment: 'Hitta en lugn miljö',
     singNaturally: 'Sjung eller nynna melodin så naturligt som möjligt',
+    playStartingNote: 'Spela startton',
+    playMelody: 'Spela melodi',
+    stopMelody: 'Stoppa melodi',
+    showAbcSource: 'Visa ABC',
+    hideAbcSource: 'Dölj ABC',
     silence: 'Tystnad',
     peak: 'Topp',
     issues: {

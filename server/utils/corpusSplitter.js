@@ -66,9 +66,123 @@ export function splitTextCorpus(content, options = {}) {
 }
 
 /**
- * Split music corpus (ABC notation) into individual tunes
+ * Split a single ABC tune into stanzas when it contains multiple verses.
+ * Supports:
+ * 1. Multiple aligned `w:` lyric lines per music line (e.g. verse 1, verse 2)
+ * 2. Multiple `W:` unaligned lyric blocks (separated by empty `W:` lines, blank lines, or numbered `W:1.` / `W:2.`)
+ * 3. Multiple `P:` part sections in the tune body (after `K:`)
+ * Returns `[tune]` unchanged if only one stanza (or none) is detected.
+ */
+export function splitAbcTuneByStanzas(tune) {
+  const lines = tune.replace(/\r\n/g, '\n').split('\n');
+  const keyIndex = lines.findIndex(line => /^\s*K:/.test(line));
+  if (keyIndex === -1) {
+    return [tune];
+  }
+
+  const headerLines = lines.slice(0, keyIndex + 1);
+  const bodyLines = lines.slice(keyIndex + 1);
+
+  // 1. Check for multiple aligned `w:` lines per music line
+  const wGroups = [];
+  let currentGroup = [];
+  for (let i = 0; i < bodyLines.length; i++) {
+    if (/^\s*w:/.test(bodyLines[i])) {
+      currentGroup.push(i);
+    } else if (currentGroup.length > 0) {
+      wGroups.push(currentGroup);
+      currentGroup = [];
+    }
+  }
+  if (currentGroup.length > 0) {
+    wGroups.push(currentGroup);
+  }
+
+  const maxWCount = wGroups.reduce((max, g) => Math.max(max, g.length), 0);
+  if (maxWCount > 1) {
+    const stanzas = [];
+    for (let s = 0; s < maxWCount; s++) {
+      const keepIndices = new Set();
+      for (const group of wGroups) {
+        if (s < group.length) {
+          keepIndices.add(group[s]);
+        }
+      }
+      const stanzaBody = bodyLines.filter((line, idx) => !/^\s*w:/.test(line) || keepIndices.has(idx));
+      stanzas.push([...headerLines, ...stanzaBody].join('\n').trim());
+    }
+    return stanzas;
+  }
+
+  // 2. Check for multiple `P:` part sections in the tune body
+  const partIndices = [];
+  for (let i = 0; i < bodyLines.length; i++) {
+    if (/^\s*P:/.test(bodyLines[i])) {
+      partIndices.push(i);
+    }
+  }
+  if (partIndices.length > 1) {
+    const stanzas = [];
+    for (let p = 0; p < partIndices.length; p++) {
+      const start = partIndices[p];
+      const end = p + 1 < partIndices.length ? partIndices[p + 1] : bodyLines.length;
+      const partLines = bodyLines.slice(start, end);
+      stanzas.push([...headerLines, ...partLines].join('\n').trim());
+    }
+    return stanzas;
+  }
+
+  // 3. Check for multiple `W:` unaligned lyric stanzas
+  const hasWLines = bodyLines.some(line => /^\s*W:/.test(line));
+  if (hasWLines) {
+    const nonWBody = [];
+    const wBlocks = [];
+    let currentWBlock = [];
+
+    for (const line of bodyLines) {
+      if (/^\s*W:/.test(line)) {
+        const text = line.replace(/^\s*W:\s*/, '').trim();
+        if (text === '') {
+          if (currentWBlock.length > 0) {
+            wBlocks.push(currentWBlock);
+            currentWBlock = [];
+          }
+        } else if (/^\d+\.\s/.test(text) && currentWBlock.length > 0) {
+          wBlocks.push(currentWBlock);
+          currentWBlock = [line];
+        } else {
+          currentWBlock.push(line);
+        }
+      } else {
+        if (currentWBlock.length > 0 && line.trim() === '') {
+          wBlocks.push(currentWBlock);
+          currentWBlock = [];
+        }
+        nonWBody.push(line);
+      }
+    }
+    if (currentWBlock.length > 0) {
+      wBlocks.push(currentWBlock);
+    }
+
+    if (wBlocks.length > 1) {
+      const trimmedBody = nonWBody.join('\n').trimEnd();
+      return wBlocks.map(block => {
+        const parts = [...headerLines];
+        if (trimmedBody) parts.push(trimmedBody);
+        parts.push(...block);
+        return parts.join('\n').trim();
+      });
+    }
+  }
+
+  return [tune];
+}
+
+/**
+ * Split music corpus (ABC notation) into individual tunes / stanzas
  * - Split by tune (X: header indicates new tune)
- * - One melody per prompt
+ * - Split multi-verse tunes by stanza
  */
 export function splitMusicCorpus(content) {
   const prompts = [];
@@ -96,15 +210,18 @@ export function splitMusicCorpus(content) {
       continue;
     }
 
-    // Normalize (ignoring the X: tune number) and check for duplicates
-    const normalized = tune
-      .replace(/^X:\s*\d+\s*\n?/, '')
-      .toLowerCase()
-      .replace(/\s+/g, '');
-    if (seen.has(normalized)) continue;
-    seen.add(normalized);
+    const stanzas = splitAbcTuneByStanzas(tune);
+    for (const stanza of stanzas) {
+      // Normalize (ignoring the X: tune number) and check for duplicates
+      const normalized = stanza
+        .replace(/^X:\s*\d+\s*\n?/, '')
+        .toLowerCase()
+        .replace(/\s+/g, '');
+      if (seen.has(normalized)) continue;
+      seen.add(normalized);
 
-    prompts.push(tune);
+      prompts.push(stanza);
+    }
   }
 
   return prompts;
