@@ -4,8 +4,10 @@
  */
 
 const TARGET_SAMPLE_RATE = 16000;
+const MUSIC_SAMPLE_RATE = 48000;
 const MIN_DURATION = 0.5;  // seconds
 const MAX_DURATION = 30;   // seconds
+const MUSIC_MAX_DURATION = 90; // seconds
 const SILENCE_THRESHOLD = 0.01;  // RMS threshold for silence
 const MAX_SILENCE_RATIO = 0.7;   // Max 70% silence allowed
 
@@ -20,21 +22,33 @@ export class AudioRecorder {
     this.isRecording = false;
     this.onWaveformData = options.onWaveformData || null;
     this.waveformDataArray = null;
+    this.musicMode = Boolean(options.musicMode);
+    this.sampleRate = options.sampleRate || (this.musicMode ? MUSIC_SAMPLE_RATE : TARGET_SAMPLE_RATE);
+    this.maxDuration = options.maxDuration || (this.musicMode ? MUSIC_MAX_DURATION : MAX_DURATION);
   }
 
   async start() {
     // Create AudioContext at target sample rate
     this.audioContext = new (window.AudioContext || window.webkitAudioContext)({
-      sampleRate: TARGET_SAMPLE_RATE
+      sampleRate: this.sampleRate
     });
 
-    // Get microphone stream
+    // Get microphone stream (disable speech voice-processing filters for singing/music)
+    const audioConstraints = this.musicMode
+      ? {
+          channelCount: 1,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      : {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true
+        };
+
     this.mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true
-      }
+      audio: audioConstraints
     });
 
     // Create source from microphone
@@ -119,7 +133,7 @@ export class AudioRecorder {
     }
 
     // Get the actual sample rate used
-    const sampleRate = this.audioContext?.sampleRate || TARGET_SAMPLE_RATE;
+    const sampleRate = this.audioContext?.sampleRate || this.sampleRate;
 
     // Close audio context
     if (this.audioContext) {
@@ -187,10 +201,10 @@ export class AudioRecorder {
       });
     }
 
-    if (duration > MAX_DURATION) {
+    if (duration > this.maxDuration) {
       issues.push({
         type: 'too_long',
-        message: `Recording too long (${duration.toFixed(1)}s). Maximum is ${MAX_DURATION}s.`
+        message: `Recording too long (${duration.toFixed(1)}s). Maximum is ${this.maxDuration}s.`
       });
     }
 
@@ -265,6 +279,9 @@ export class AudioRecorder {
 export const AUDIO_CONSTRAINTS = {
   MIN_DURATION,
   MAX_DURATION,
+  MUSIC_MAX_DURATION,
+  MUSIC_SAMPLE_RATE,
+  TARGET_SAMPLE_RATE,
   SILENCE_THRESHOLD,
   MAX_SILENCE_RATIO
 };

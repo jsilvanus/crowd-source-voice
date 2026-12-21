@@ -126,7 +126,7 @@ export default {
     readAndAccept: 'Please read and accept the following to continue:',
     consentAgreementIntro: 'By recording, I understand and agree that:',
     consentItems: {
-      usage: 'My voice recordings will be used to create speech recognition and synthesis datasets',
+      usage: 'My voice and singing recordings will be used to create speech, singing, and music audio datasets for recognition and synthesis research',
       sharing: 'Recordings may be shared publicly for research purposes',
       anonymized: 'Recordings will be associated with anonymized IDs, not my email',
       deletion: 'I can delete my recordings or anonymize them at any time from my Profile',
@@ -155,6 +155,11 @@ export default {
     speakClearly: 'Speak clearly at a natural pace',
     quietEnvironment: 'Find a quiet environment',
     singNaturally: 'Sing or hum the melody as naturally as possible',
+    playStartingNote: 'Play starting note',
+    playMelody: 'Play melody',
+    stopMelody: 'Stop melody',
+    showAbcSource: 'Show ABC',
+    hideAbcSource: 'Hide ABC',
     silence: 'Silence',
     peak: 'Peak',
     issues: {

@@ -118,6 +118,68 @@ CDEF`;
     const result = splitMusicCorpus('');
     expect(result).toHaveLength(0);
   });
+
+  test('splits ABC tune by aligned w: stanzas', () => {
+    const content = `X:1
+T:Hymn
+M:4/4
+K:C
+C D E F | G2 G2 |
+w: First line verse one
+w: First line verse two
+G A G F | E2 C2 |]
+w: Second line verse one
+w: Second line verse two`;
+
+    const result = splitMusicCorpus(content);
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toContain('w: First line verse one');
+    expect(result[0]).toContain('w: Second line verse one');
+    expect(result[0]).not.toContain('verse two');
+    expect(result[1]).toContain('w: First line verse two');
+    expect(result[1]).toContain('w: Second line verse two');
+    expect(result[1]).not.toContain('verse one');
+  });
+
+  test('splits ABC tune by unaligned W: stanzas', () => {
+    const content = `X:1
+T:Hymn
+K:G
+G A B c | d2 d2 |]
+W:1. First stanza line one
+W:First stanza line two
+W:2. Second stanza line one
+W:Second stanza line two`;
+
+    const result = splitMusicCorpus(content);
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toContain('1. First stanza line one');
+    expect(result[0]).not.toContain('Second stanza');
+    expect(result[1]).toContain('2. Second stanza line one');
+    expect(result[1]).not.toContain('First stanza');
+  });
+
+  test('splits ABC tune by P: part sections in tune body', () => {
+    const content = `X:1
+T:Liturgical Chant
+K:C
+P:Verse 1
+C D E F |
+P:Verse 2
+G A B c |`;
+
+    const result = splitMusicCorpus(content);
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toContain('P:Verse 1');
+    expect(result[0]).toContain('C D E F |');
+    expect(result[0]).not.toContain('P:Verse 2');
+    expect(result[1]).toContain('P:Verse 2');
+    expect(result[1]).toContain('G A B c |');
+    expect(result[1]).not.toContain('P:Verse 1');
+  });
 });
 
 describe('parseJsonCorpus', () => {
