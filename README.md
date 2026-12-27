@@ -6,22 +6,24 @@ A web application for crowdsourcing audio recordings for speech-to-text (STT) an
 
 ### Core Features
 - **Multi-corpus support**: Manage multiple text and music corpora with language tagging
-- **Audio recording**: Web-based recording with real-time waveform visualization
-- **Crowd validation**: Users score recordings (1-5 scale) for quality control
+- **Audio recording**: Web-based recording with real-time waveform visualization (plus lazy-loaded ABC sheet music rendering and pitch/melody playback for music corpora)
+- **Crowd validation**: Approved validators (opt-in with admin approval) and admins score recordings (1-5 scale) for quality control
 - **Quality metrics**: Automatic quality scoring based on crowd validations
-- **Dataset export**: Export validated recordings in CSV/JSON format (Whisper-compatible)
+- **Dataset export**: Export validated recordings in CSV/JSON format (Whisper-compatible) with salted `speaker_id` hashes and token-gated audio streaming
 - **GDPR compliant**: Full data export, account deletion, and anonymization options
 
 ### Audio Processing
 - **Real-time waveform**: Live visualization during recording using Canvas API
-- **Audio analysis**: Automatic detection of silence ratio, peak amplitude, and duration
-- **Quality gates**: Recordings must meet duration (0.5s-30s) and silence (<70%) requirements
-- **Format**: 16kHz mono WAV for optimal STT compatibility
+- **Audio analysis**: Automatic client-side detection of silence ratio, peak amplitude, and duration
+- **Quality gates**: Recordings must meet duration (0.5s-30s for speech; 0.5s-90s for music) and silence (<70%) requirements
+- **Format**: 16 kHz mono WAV for speech corpora (STT-compatible); 48 kHz mono WAV with speech processing filters disabled for music/singing corpora
+- **Optional server-side media pipeline (`WORK_BACKEND=fleet`)**: Verifies uploads via `fffleet` (`ffprobe` + full decode check), computes loudness/silence/clipping metrics, and produces a normalized mono WAV copy
 
 ### Admin Features
-- **Admin dashboard**: Platform statistics including users, recordings, validations, and disk usage
-- **User management**: View users, change roles (user/admin), delete accounts
+- **Admin dashboard**: Platform statistics including users, recordings, validations, disk usage, and PII-masked recent activity
+- **User management**: View users (with PII email masking and reveal toggle), change roles (user/admin), approve/disable validator access, delete accounts
 - **Corpus management**: Create corpora, upload source files, reprocess prompts
+- **Site branding**: Customize application title and logo (external URL or uploaded PNG/JPEG/WebP image)
 - **Flagged recordings**: Review low-quality or high-variance recordings
 - **Export tools**: Export datasets with quality filtering and statistics
 
@@ -33,22 +35,26 @@ A web application for crowdsourcing audio recordings for speech-to-text (STT) an
 - **Dark mode**: User-selectable light/dark theme with system preference detection
 
 ### Infrastructure
-- **Disk space monitoring**: Automatic upload blocking when storage is low (<200MB)
+- **Flexible storage**: Local filesystem (`uploads/`) or S3 / S3-compatible object storage (`STORAGE_DRIVER=s3`)
+- **Disk space monitoring**: Automatic upload blocking when local storage is low (<200 MB)
+- **Observability**: Structured Pino JSON logs (no PII) and Prometheus `/metrics` endpoint (optional bearer token)
+- **Subpath deployment**: Runtime `BASE_PATH` / `DOMAIN_PATH` support for reverse-proxy subpath routing
 - **Progress indicators**: Upload progress bars and corpus processing status
 
 ## Tech Stack
 
-- **Backend**: Node.js (ESM), Express
-- **Frontend**: React, Vite
-- **Database**: PostgreSQL
-- **Audio**: Web Audio API, WAV/WebM format
+- **Backend**: Node.js 20+ (ESM), Express, Pino, `prom-client`
+- **Frontend**: React 18, Vite 5, React Router, `abcjs`
+- **Database**: PostgreSQL 16 (via `pg`)
+- **Storage**: Local disk or S3 / S3-compatible (`@aws-sdk/client-s3`)
+- **Audio & Media**: Web Audio API (16 kHz / 48 kHz mono WAV), optional `fffleet` (`ffprobe` / `ffmpeg`)
 
 ## Quick Start
 
 ### Prerequisites
 
-- Node.js 18+
-- PostgreSQL 14+
+- Node.js 20+
+- PostgreSQL 14+ (bundled `docker-compose.yml` runs `postgres:16-alpine`)
 
 ### Installation
 
@@ -95,6 +101,14 @@ npm run dev
 
 The app will be available at http://localhost:5173
 
+### Running Tests
+
+```bash
+npm test            # Backend unit/route tests (Jest)
+npm run test:client # Frontend tests (Vitest)
+npm run test:all    # Both backend and frontend test suites
+```
+
 ## API Endpoints
 
 ### Authentication
@@ -123,10 +137,16 @@ The app will be available at http://localhost:5173
 - `DELETE /api/recording/:id` - Delete own recording
 
 ### Validation
-- `GET /api/validation?corpus_id=` - Get recording to validate (corpus filter optional)
-- `POST /api/validation` - Submit validation score
+- `GET /api/validation?corpus_id=` - Get recording to validate (validator/admin; corpus filter optional)
+- `POST /api/validation` - Submit validation score (validator/admin)
 - `GET /api/validation/stats` - Get validation statistics
 - `GET /api/validation/flagged` - Flagged recordings for review (admin)
+
+### Branding
+- `GET /api/branding` - Get public branding settings (`appName`, `logoUrl`; no auth)
+- `PUT /api/admin/branding` - Update `appName` and/or `logoUrl` (admin)
+- `POST /api/admin/branding/logo` - Upload custom logo image (PNG/JPEG/WebP, <= 2 MB) (admin)
+- `DELETE /api/admin/branding/logo` - Remove custom logo (admin)
 
 ### User Data & GDPR
 - `GET /api/me/recordings` - Get own recordings
@@ -221,7 +241,9 @@ Set these in `.env` (see `.env.example`):
   nothing else depends on it, only the clients that use it need the new value.
 
 ### Misc
+- `GET /healthz` - Health check (no auth; used by Docker `HEALTHCHECK`)
 - `GET /api/health` - Health check (no auth)
+- `GET /metrics` - Prometheus metrics (protected by `METRICS_BEARER_TOKEN` when set)
 - `GET /api/disk-space` - Disk space status (admin)
 
 ## Corpus File Formats
@@ -232,14 +254,14 @@ Set these in `.env` (see `.env.example`):
 - `.csv` - One text per line (a `text`/`prompt`/`content` header row is skipped)
 
 ### Music Corpora
-- `.abc` - ABC notation, split by tune (X: headers)
-- `.txt` - One melody per line
+- `.abc` - ABC notation, split by tune (`X:` headers) and automatically split by stanza for multi-verse tunes (supporting aligned `w:` lyric lines, `P:` part sections, and `W:` unaligned lyric blocks)
+- `.txt` - One melody per line (or ABC tunes when `X:`/`K:` headers are present)
 
 ## Quality Control
 
 ### Recording Requirements
 Before submission, recordings are analyzed for:
-- **Duration**: Must be between 0.5 and 30 seconds
+- **Duration**: Must be between 0.5 and 30 seconds for text corpora (16 kHz mono WAV), or 0.5 and 90 seconds for music corpora (48 kHz mono WAV)
 - **Silence ratio**: Must be less than 70% silence
 - **Audio level**: Peak amplitude is measured for quality feedback
 
@@ -275,31 +297,13 @@ Theme variables are defined in `client/src/index.css` using CSS custom propertie
 
 ## Deployment
 
-### DigitalOcean
+Container builds are automated via `.github/workflows/docker-publish.yml` using the multi-stage `Dockerfile` (`node:20-alpine`, serving the built Vite SPA from `client/dist` on port `3001` with `/healthz` health check) and pushed to `ghcr.io/jsilvanus/crowd-source-voice`.
 
-1. Create a droplet (Ubuntu 22.04)
-2. Install Node.js and PostgreSQL
-3. Clone repository and install dependencies
-4. Set up Nginx as reverse proxy
-5. Configure SSL with Let's Encrypt
-6. Use PM2 for process management
+- **Staging**: `docker-compose.staging.yml` + `.env.staging.example` (app + PostgreSQL)
+- **Production**: `docker-compose.prod.yml` + `.env.prod.example` (app joining external `traefik-public` network with Traefik labels; external PostgreSQL & S3)
+- **Full guide**: See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for GHCR tagging strategy, S3/VersityGW configuration, `BASE_PATH` subpath routing, and Prometheus metrics setup.
 
-Example Nginx config:
-```nginx
-server {
-    listen 80;
-    server_name yourdomain.com;
-
-    location / {
-        proxy_pass http://localhost:3001;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_cache_bypass $http_upgrade;
-    }
-}
-```
+If deploying directly on a host without Docker, build the frontend (`npm run build`), run migrations (`npm run db:migrate`), and start the server with `NODE_ENV=production npm start` behind a TLS-terminating reverse proxy pointing at `PORT` (default `3001`).
 
 ## License
 
